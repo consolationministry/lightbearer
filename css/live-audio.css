@@ -543,3 +543,15 @@ body.audio-listener-mode .toast { bottom:calc(16px + env(safe-area-inset-bottom)
 
 /* Listener fullscreen burst fallback when no listener page wraps the bursts */
 body > .audio-float-emoji { position: fixed; z-index: 2000; }
+
+/* Seraph block inside unified Listen list: quiet heading, compact tabs, live count */
+.audio-library-seraph { margin-top: 18px; }
+.audio-library-seraph-heading { margin: 0 0 8px; color: #eef1ff; font-size: .95rem; font-weight: 800; letter-spacing: -.01em; }
+.audio-library-seraph-heading span { color: #9da9bf; font-size: .78rem; font-weight: 600; }
+.audio-filter-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.audio-filter-tabs .audio-cat-tab { min-height: 34px; padding: 6px 12px; border: 1px solid #23334c; border-radius: 999px; color: #c4cde0; background: #0a1422; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.audio-filter-tabs .audio-cat-tab.is-active { border-color: #5638ef; color: #fff; background: #5638ef; }
+.audio-library-streaming { display: flex; align-items: center; gap: 8px; margin: 8px 0; color: #9da9bf; font-size: .8rem; }
+.audio-library-streaming-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #8473ff; animation: audio-stream-pulse 1.2s ease-in-out infinite; }
+@keyframes audio-stream-pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .audio-library-streaming-dot { animation: none; } }

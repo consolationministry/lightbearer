@@ -1051,12 +1051,19 @@ function render() {
     if (seraphRoot) {
       const query = String(state.liveAudioQuery || "");
       if (seraphRoot.dataset.mounted === "true" && seraphEmbeddedController && seraphEmbeddedRoot === seraphRoot) {
+        // Preserve any tapped filter across re-renders: the embedded list is
+        // re-rendered on every state change, so seed the query sync from the
+        // root's current filter and never clobber an expanded embed player.
         if (seraphRoot.dataset.seraphQuery !== query) seraphEmbeddedController.setQuery(query);
+        var currentFilter = String(seraphRoot.dataset.seraphFilter || "");
+        if (currentFilter && typeof seraphEmbeddedController.setFilter === "function") {
+          seraphEmbeddedController.setFilter(currentFilter);
+        }
       } else {
         seraphRoot.dataset.mounted = "true";
         seraphEmbeddedRoot = seraphRoot;
         const controllerPromise = initEmbeddedSeraphTracks(seraphRoot, query);
-        seraphEmbeddedController = { setQuery: function (q) { controllerPromise.then(function (api) { if (api && seraphEmbeddedRoot === seraphRoot) api.setQuery(q); }); }, refresh: function () { controllerPromise.then(function (api) { if (api && api.refresh) api.refresh(); }); } };
+        seraphEmbeddedController = { setQuery: function (q) { controllerPromise.then(function (api) { if (api && seraphEmbeddedRoot === seraphRoot) api.setQuery(q); }); }, setFilter: function (f) { controllerPromise.then(function (api) { if (api && seraphEmbeddedRoot === seraphRoot && api.setFilter) api.setFilter(f); }); }, refresh: function () { controllerPromise.then(function (api) { if (api && api.refresh) api.refresh(); }); } };
       }
     }
   }

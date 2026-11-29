@@ -207,21 +207,69 @@ export function renderTrackRow(track) {
     '<p class="audio-card-source">' + trackCredit(track) + '</p></div></article>';
 }
 
-export function renderEmbeddedTracks({ tracks = [], query = "", loading = false, error = "", loaded = 0, total = 0 } = {}) {
-  const list = cleanTracks(tracks).filter((track) => trackMatchesQuery(track, query));
-  const streamingNote = !loading && total > loaded && loaded > 0
-    ? '<p class="audio-library-streaming" role="status">Showing ' + loaded + ' of ' + total + ' Seraph tracks, the rest are still loading.</p>'
+export const EMBEDDED_FILTERS = [
+  { slug: "", label: "All" },
+  { slug: "music", label: "Music" },
+  { slug: "hymns", label: "Hymns" },
+  { slug: "message", label: "Messages" }
+];
+
+export function isHymnTrack(track) {
+  if (!track) return false;
+  const text = [track.title, track.artist, track.type, track.category]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return text.includes("hymn") || text.includes("hymnal");
+}
+
+export function trackMatchesFilter(track, filter = "") {
+  const slug = String(filter || "").trim().toLowerCase();
+  if (!slug || slug === "all") return true;
+  if (slug === "hymns") return isHymnTrack(track);
+  return String(track && track.type || "").trim().toLowerCase() === slug;
+}
+
+export function renderEmbeddedFilterTabs(activeFilter = "", counts = {}) {
+  const normalized = String(activeFilter || "").trim().toLowerCase();
+  const rows = EMBEDDED_FILTERS.map(function (entry) {
+    const slug = String(entry.slug || "");
+    const active = slug === normalized;
+    const countKey = slug === "" ? "all" : slug;
+    const count = counts[countKey] != null ? String(counts[countKey]) : "";
+    const label = count !== "" ? entry.label + " (" + count + ")" : entry.label;
+    return '<button class="audio-cat-tab' + (active ? " is-active" : "") + '" type="button" role="tab" aria-selected="' + active + '" data-audio-filter="' + escapeHtml(slug) + '">' + escapeHtml(label) + '</button>';
+  }).join("");
+  return '<div class="audio-cat-tabs audio-filter-tabs" role="tablist" aria-label="Seraph audio filters">' + rows + '</div>';
+}
+
+export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loading = false, error = "", loaded = 0, total = 0 } = {}) {
+  const cleaned = cleanTracks(tracks);
+  const counts = {
+    all: cleaned.length,
+    music: cleaned.filter(function (track) { return trackMatchesFilter(track, "music"); }).length,
+    hymns: cleaned.filter(function (track) { return trackMatchesFilter(track, "hymns"); }).length,
+    message: cleaned.filter(function (track) { return trackMatchesFilter(track, "message"); }).length
+  };
+  const list = cleaned.filter(function (track) { return trackMatchesFilter(track, filter) && trackMatchesQuery(track, query); });
+  const streamingNote = total > loaded && loaded > 0
+    ? '<p class="audio-library-streaming" role="status">Showing ' + loaded + ' of ' + total + ' Seraph tracks <span class="audio-library-streaming-dot" aria-hidden="true"></span> loading more… All shows the full catalog as it loads.</p>'
+    : loading && total > 0
+    ? '<p class="audio-library-streaming" role="status">Loading the full Seraph catalog…</p>'
     : "";
-  const body = loading
+  const body = loading && !list.length
     ? '<p class="audio-library-streaming" role="status">Loading Seraph audio…</p>'
+    : loading && list.length
+    ? '<div class="audio-library-list" aria-live="polite">' + list.map(renderTrackRow).join("") + '</div>'
     : error
       ? '<p class="audio-library-streaming" role="alert">' + escapeHtml(error) + '</p>'
       : list.length
         ? '<div class="audio-library-list" aria-live="polite">' + list.map(renderTrackRow).join("") + '</div>'
-        : String(query || "").trim()
+        : (String(query || "").trim() || String(filter || "").trim())
           ? '<p class="audio-library-streaming">No Seraph audio matches that search.</p>'
           : '<p class="audio-library-streaming">No Seraph audio shows here yet. New audio will appear here once it is published.</p>';
-  return '<section class="audio-library-seraph" aria-label="Seraph Media audio">' + body + streamingNote +
+  var tabs = renderEmbeddedFilterTabs(filter, counts);
+  return '<section class="audio-library-seraph" aria-label="Seraph Media audio"><h3 class="audio-library-seraph-heading">Seraph Media <span>music, hymns and messages</span></h3>' + tabs + body + streamingNote +
     '<p class="audio-card-source audio-library-credit">Audio courtesy of <a href="https://www.seraphmedia.com.ng/" target="_blank" rel="noopener noreferrer">Seraph Media - seraphmedia.com.ng</a>. Free to listen, no ads, no paid tier.</p></section>';
 }
 
@@ -375,7 +423,7 @@ export function renderAudioLibrarySection(query) {
 export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
   if (!root) return null;
   const CATALOG_KEY = "lightbearer-seraph-catalog-v1";
-  const view = { tracks: [], loading: false, error: "", loaded: 0, total: 0, query: String(initialQuery || "") };
+  const view = { tracks: [], loading: false, error: "", loaded: 0, total: 0, query: String(initialQuery || ""), filter: "" };
 
   function loadCatalogSnapshot() {
     try {
@@ -402,6 +450,13 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
   }
 
   root.addEventListener("click", (event) => {
+    const filterTab = event.target.closest("[data-audio-filter]");
+    if (filterTab) {
+      view.filter = filterTab.dataset.audioFilter || "";
+      root.dataset.seraphFilter = view.filter;
+      render();
+      return;
+    }
     const play = event.target.closest("[data-audio-play]");
     if (!play) return;
     const row = play.closest("[data-testid^='audio-seraph-']") || play.parentElement;
@@ -422,7 +477,13 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
       root.dataset.seraphQuery = view.query;
       render();
     },
-    get query() { return view.query; }
+    setFilter(filter) {
+      view.filter = String(filter || "");
+      root.dataset.seraphFilter = view.filter;
+      render();
+    },
+    get query() { return view.query; },
+    get filter() { return view.filter; }
   };
 
   if (!loadSnapshotIfAny()) {

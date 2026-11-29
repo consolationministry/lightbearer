@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { renderAudioLibrarySection, renderEmbeddedTracks, renderTrackRow, trackMatchesQuery, cleanTracks } from "../js/audio-library.js";
+import { renderAudioLibrarySection, renderEmbeddedTracks, renderTrackRow, trackMatchesQuery, trackMatchesFilter, renderEmbeddedFilterTabs, cleanTracks } from "../js/audio-library.js";
 import { renderLiveAudioPage } from "../js/live-audio-views.js";
 
 const church = { id: "p1", status: "published", title: "Sunday Service", speaker: "Pastor A", onAir: false, liveSessionId: "", category: "Sunday Service", recordingUrl: "https://example.invalid/r.mp3", date: "2026-01-01" };
@@ -12,8 +12,8 @@ test("listen page is one unified list: church rows first, seraph mount right aft
   const seraphIdx = html.indexOf('id="audio-library-root"');
   assert.ok(churchIdx >= 0 && seraphIdx > churchIdx, "seraph mount follows church recordings");
   assert.match(html, /data-seraph-query=""/);
-  // no second seraph nav, hero, category tabs or second search on the church page
-  assert.doesNotMatch(html, /seraph-audio-library|audio-cat-tab|data-audio-category|id="audio-search"/);
+  // no second seraph nav, hero or second search on the church page (tabs are filled inside the mount by JS)
+  assert.doesNotMatch(html, /seraph-audio-library|data-audio-category|id="audio-search"/);
   assert.equal((html.match(/<h2 id="audio-library-heading">/g) || []).length, 1);
   // the one search is the church search and the programme dropdown is in the same row
   assert.match(html, /id="live-audio-search"/);
@@ -38,7 +38,8 @@ test("embedded seraph rows match the church row style and keep embed-only credit
   const html = renderEmbeddedTracks({ tracks: [track], query: "", loading: false, total: 1, loaded: 1 });
   assert.match(html, /Audio courtesy of/);
   assert.match(html, /seraphmedia\.com\.ng/);
-  assert.doesNotMatch(html, /audio-cat-tab|audio-hero|data-audio-search/);
+  assert.doesNotMatch(html, /audio-hero|data-audio-search/);
+  assert.match(html, /data-audio-filter=""/);
 });
 
 test("shared church search filters seraph tracks client-side", () => {
@@ -59,4 +60,32 @@ test("non-seraph-embed tracks are dropped and the section keeps one mount point"
   const bad = { slug: "x", title: "Bad", embed_url: "https://example.invalid/raw.mp3" };
   assert.deepEqual(cleanTracks([bad]), []);
   assert.match(renderAudioLibrarySection("grace"), /id="audio-library-root" data-seraph-query="grace"/);
+});
+
+test("embedded filter tabs restore the All option and split music hymns messages", () => {
+  const music = { slug: "m1", title: "Ere Emi", artist: "Tobi", type: "music", embed_url: "https://www.seraphmedia.com.ng/embed/m1" };
+  const hymn = { slug: "h1", title: "Hymn 12 Great Is Thy Faithfulness", artist: "Seraph Choir", type: "music", category: "Hymns", embed_url: "https://www.seraphmedia.com.ng/embed/h1" };
+  const message = { slug: "msg1", title: "Sunday Message", artist: "Pastor", type: "message", embed_url: "https://www.seraphmedia.com.ng/embed/msg1" };
+  assert.equal(trackMatchesFilter(music, ""), true);
+  assert.equal(trackMatchesFilter(music, "all"), true);
+  assert.equal(trackMatchesFilter(music, "music"), true);
+  assert.equal(trackMatchesFilter(hymn, "music"), true);
+  assert.equal(trackMatchesFilter(hymn, "hymns"), true);
+  assert.equal(trackMatchesFilter(music, "hymns"), false);
+  assert.equal(trackMatchesFilter(message, "message"), true);
+  assert.equal(trackMatchesFilter(music, "message"), false);
+  const tabs = renderEmbeddedFilterTabs("", { all: 3, music: 2, hymns: 1, message: 1 });
+  assert.match(tabs, /data-audio-filter=""/);
+  assert.match(tabs, />All \(3\)</);
+  assert.match(tabs, />Music \(2\)</);
+  assert.match(tabs, />Hymns \(1\)</);
+  assert.match(tabs, />Messages \(1\)</);
+  const allHtml = renderEmbeddedTracks({ tracks: [music, hymn, message], query: "", filter: "", loading: false, total: 3, loaded: 3 });
+  assert.match(allHtml, /audio-seraph-m1/);
+  assert.match(allHtml, /audio-seraph-h1/);
+  assert.match(allHtml, /audio-seraph-msg1/);
+  const hymnHtml = renderEmbeddedTracks({ tracks: [music, hymn, message], query: "", filter: "hymns", loading: false, total: 3, loaded: 3 });
+  assert.match(hymnHtml, /audio-seraph-h1/);
+  assert.doesNotMatch(hymnHtml, /audio-seraph-m1/);
+  assert.doesNotMatch(hymnHtml, /audio-seraph-msg1/);
 });
