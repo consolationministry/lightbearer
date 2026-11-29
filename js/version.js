@@ -24,7 +24,6 @@ export function isNewerVersion(candidate, current) {
 
 export function getAndroidApkReleaseFromList(releases, currentVersion, assetName = ANDROID_APK_ASSET) {
   if (!Array.isArray(releases)) return null;
-  let best = null;
   for (const release of releases) {
     if (!release || release.draft || release.prerelease) continue;
     // GitHub list endpoint returns newest first; keep the newest valid match.
@@ -32,15 +31,18 @@ export function getAndroidApkReleaseFromList(releases, currentVersion, assetName
     const asset = Array.isArray(release.assets) ? release.assets.find((entry) => entry && entry.name === assetName) : null;
     if (!asset || !asset.browser_download_url) continue;
     if (!String(asset.browser_download_url).startsWith("https://github.com/consolationministry/lightbearer/")) continue;
-    best = release;
-    break;
+    // Return the same normalized shape as getAndroidApkRelease so callers
+    // reading .version / .apkUrl / .releaseUrl get real values.
+    return {
+      version: String(release.tag_name).trim().replace(/^v/i, ""),
+      apkUrl: asset.browser_download_url,
+      releaseUrl: release.html_url || "",
+      tag_name: release.tag_name,
+      html_url: release.html_url || "",
+      assets: release.assets
+    };
   }
-  if (!best) return null;
-  return {
-    tag_name: best.tag_name,
-    html_url: best.html_url || "",
-    assets: best.assets
-  };
+  return null;
 }
 
 export function getAndroidApkRelease(release, currentVersion, assetName = ANDROID_APK_ASSET) {
