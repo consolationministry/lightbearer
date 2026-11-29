@@ -41,3 +41,43 @@ test("Android updater accepts only a newer signed APK from this GitHub release",
   assert.equal(getAndroidApkRelease({ ...release, prerelease: true }, APP_VERSION), null);
   assert.equal(getAndroidApkRelease({ ...release, assets: [{ ...release.assets[0], browser_download_url: "https://attacker.example/update.apk" }] }, APP_VERSION), null);
 });
+
+test("release-list payload and member/admin asset names map to apkUrl and releaseUrl", () => {
+  // Mirrors the actual GitHub releases list response for v1.17.7.
+  const releases = [
+    {
+      tag_name: "v1.17.7",
+      html_url: "https://github.com/consolationministry/lightbearer/releases/tag/v1.17.7",
+      draft: false,
+      prerelease: false,
+      assets: [
+        { name: "cns-lightbearer-admin.apk", browser_download_url: "https://github.com/consolationministry/lightbearer/releases/download/v1.17.7/cns-lightbearer-admin.apk" },
+        { name: "cns-lightbearer-android.apk", browser_download_url: "https://github.com/consolationministry/lightbearer/releases/download/v1.17.7/cns-lightbearer-android.apk" }
+      ]
+    },
+    {
+      tag_name: "v1.17.6",
+      html_url: "https://github.com/consolationministry/lightbearer/releases/tag/v1.17.6",
+      draft: false,
+      prerelease: false,
+      assets: [
+        { name: "cns-lightbearer-admin.apk", browser_download_url: "https://github.com/consolationministry/lightbearer/releases/download/v1.17.6/cns-lightbearer-admin.apk" },
+        { name: "cns-lightbearer-android.apk", browser_download_url: "https://github.com/consolationministry/lightbearer/releases/download/v1.17.6/cns-lightbearer-android.apk" }
+      ]
+    }
+  ];
+  const member = getAndroidApkRelease(releases, "1.17.6", ANDROID_APK_ASSET);
+  assert.deepEqual(member, {
+    version: "1.17.7",
+    apkUrl: "https://github.com/consolationministry/lightbearer/releases/download/v1.17.7/cns-lightbearer-android.apk",
+    releaseUrl: "https://github.com/consolationministry/lightbearer/releases/tag/v1.17.7"
+  });
+  const admin = getAndroidApkRelease(releases, "1.17.6", "cns-lightbearer-admin.apk");
+  assert.equal(admin.apkUrl, "https://github.com/consolationministry/lightbearer/releases/download/v1.17.7/cns-lightbearer-admin.apk");
+  assert.equal(admin.version, "1.17.7");
+  assert.equal(getAndroidApkRelease(releases, "1.17.7"), null);
+  assert.equal(getAndroidApkRelease([], "1.17.6"), null);
+  assert.equal(getAndroidApkRelease(null, "1.17.6"), null);
+  assert.equal(getAndroidApkRelease([{ tag_name: "v9.9.9", draft: true, assets: releases[0].assets }], "1.17.6"), null);
+  assert.equal(getAndroidApkRelease([{ tag_name: "v9.9.9", assets: [{ name: "other.apk", browser_download_url: "https://github.com/consolationministry/lightbearer/releases/download/v9.9.9/other.apk" }] }], "1.17.6"), null);
+});

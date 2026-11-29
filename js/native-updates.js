@@ -32,7 +32,7 @@ async function checkAndroidRelease() {
     const singleRelease = payload && !Array.isArray(payload) && payload.tag_name ? payload : null;
     const update = singleRelease
       ? getAndroidApkRelease(singleRelease, currentVersion, apkAsset)
-      : getAndroidApkReleaseFromList(payload, currentVersion, apkAsset);
+      : getAndroidApkRelease(payload, currentVersion, apkAsset);
     if (!update) return;
     availableUpdate = update;
     if (onUpdateAvailable) {

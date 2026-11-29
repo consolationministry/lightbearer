@@ -1,7 +1,7 @@
 {
   "name": "Lightbearer",
   "short_name": "Lightbearer",
-  "version": "1.17.7",
+  "version": "1.17.8",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
