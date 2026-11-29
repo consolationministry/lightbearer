@@ -81,13 +81,13 @@ function audioLibraryProgramRow(program, data, isSaved, isSavedFilter) {
   if (isLive && program.listenCount) meta.push(program.listenCount + " listening");
   return '<article class="audio-library-row" data-testid="audio-program-' + escapeHtml(program.id) + '">' +
     audioLibraryArtwork(program, "audio-library-row-art") +
-    '<div class="audio-library-row-copy"><div class="audio-library-row-kicker"><span>' + escapeHtml(program.category) + '</span>' +
+    '<div class="audio-library-row-body"><div class="audio-library-row-copy"><div class="audio-library-row-kicker"><span>' + escapeHtml(program.category) + '</span>' +
     (isLive ? '<span class="audio-library-live-label"><i></i> Live</span>' : program.recordingUrl || isSaved ? '<span class="audio-library-recorded-label">' + (isSaved ? "Saved offline" : "Recorded") + '</span>' : "") + '</div>' +
     '<h3>' + escapeHtml(program.title) + '</h3>' +
     (meta.length ? '<p class="audio-library-row-meta">' + meta.map(escapeHtml).join(' <span aria-hidden="true">·</span> ') + '</p>' : "") +
-    '</div>' + audioLibrarySaveControl(program, data, isSaved, isSavedFilter) +
+    '</div><div class="audio-library-row-actions">' + audioLibrarySaveControl(program, data, isSaved, isSavedFilter) +
     '<button class="audio-library-row-play" type="button" data-action="open-live-audio" data-program-id="' + escapeHtml(program.id) + '" aria-label="' + (isLive ? "Listen to " : program.recordingUrl || isSaved ? "Listen to recording of " : "Open ") + escapeHtml(program.title) + '">' +
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 9 6-9 6z"/></svg></button></article>';
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 9 6-9 6z"/></svg></button></div></div></article>';
 }
 
 const AUDIO_WAVE_BAR_COUNT = 96;
@@ -210,7 +210,7 @@ export function renderLiveAudioPage(data, query, category, programmeFilter) {
   const liveRows = isLiveFilter ? formalPrograms.filter(function (program) { return program.onAir && program.liveSessionId; }) : [];
   const upcomingRows = isLiveFilter ? formalPrograms.filter(isUpcoming) : [];
   const seraphSlot = showSeraphInList
-    ? '<div id="audio-library-root" data-seraph-query="' + escapeHtml(query) + '" aria-label="Seraph Media audio"></div>'
+    ? '<div id="audio-library-root" class="audio-library-seraph-slot" data-seraph-slot="grid" data-seraph-query="' + escapeHtml(query) + '" aria-label="Seraph Media audio"></div>'
     : "";
   const listContent = isLiveFilter
     ? ((liveRows.length ? '<div class="audio-library-list">' + liveRows.map(function (program) { return audioLibraryProgramRow(program, data, savedProgramIds.has(program.id), false); }).join("") + '</div>' : "") + (upcomingRows.length ? '<h3 class="audio-library-upcoming-heading">Upcoming</h3><div class="audio-library-list" aria-live="polite">' + upcomingRows.map(function (program) { return audioLibraryProgramRow(program, data, savedProgramIds.has(program.id), false); }).join("") + '</div>' : "") || '<div class="audio-library-empty"><h3>No live or upcoming programmes</h3><p>Scheduled programmes and live broadcasts will appear here.</p></div>')

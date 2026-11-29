@@ -199,12 +199,12 @@ export function renderTrackRow(track) {
     (meta.length ? ' <span aria-hidden="true">·</span> ' + meta.map(escapeHtml).join(' <span aria-hidden="true">·</span> ') : "") + '</p>';
   return '<article class="audio-library-row audio-library-row-seraph" data-testid="audio-seraph-' + escapeHtml(track.slug) + '">' +
     art +
-    '<div class="audio-library-row-copy"><div class="audio-library-row-kicker"><span>Seraph Media</span><span class="audio-library-recorded-label">Audio</span></div>' +
+    '<div class="audio-library-row-body"><div class="audio-library-row-copy"><div class="audio-library-row-kicker"><span>Seraph Media</span><span class="audio-library-recorded-label">Audio</span></div>' +
     '<h3>' + escapeHtml(track.title) + '</h3>' + source + '</div>' +
-    '<button class="audio-library-row-play" type="button" data-audio-play="' + escapeHtml(track.slug) + '" aria-expanded="false" aria-label="Play ' + escapeHtml(track.title) + ' on Seraph Media">' +
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 9 6-9 6z"/></svg></button>' +
+    '<div class="audio-library-row-actions"><button class="audio-library-row-play" type="button" data-audio-play="' + escapeHtml(track.slug) + '" aria-expanded="false" aria-label="Play ' + escapeHtml(track.title) + ' on Seraph Media">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 9 6-9 6z"/></svg></button></div>' +
     '<div class="audio-player-wrap audio-library-row-player" hidden><iframe title="' + escapeHtml(track.title) + '" data-src="' + escapeHtml(track.embed_url) + '" allow="autoplay; encrypted-media" allowfullscreen loading="lazy"></iframe>' +
-    '<p class="audio-card-source">' + trackCredit(track) + '</p></div></article>';
+    '<p class="audio-card-source">' + trackCredit(track) + '</p></div></div></article>';
 }
 
 export const EMBEDDED_FILTERS = [
@@ -243,7 +243,7 @@ export function renderEmbeddedFilterTabs(activeFilter = "", counts = {}) {
   return '<div class="audio-cat-tabs audio-filter-tabs" role="tablist" aria-label="Seraph audio filters">' + rows + '</div>';
 }
 
-export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loading = false, error = "", loaded = 0, total = 0 } = {}) {
+export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loading = false, error = "", loaded = 0, total = 0, slotOnly = false } = {}) {
   const cleaned = cleanTracks(tracks);
   const counts = {
     all: cleaned.length,
@@ -260,11 +260,11 @@ export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loa
   const body = loading && !list.length
     ? '<p class="audio-library-streaming" role="status">Loading Seraph audio…</p>'
     : loading && list.length
-    ? '<div class="audio-library-list" aria-live="polite">' + list.map(renderTrackRow).join("") + '</div>'
+    ? (slotOnly ? list.map(renderTrackRow).join("") : '<div class="audio-library-list" aria-live="polite">' + list.map(renderTrackRow).join("") + '</div>')
     : error
       ? '<p class="audio-library-streaming" role="alert">' + escapeHtml(error) + '</p>'
       : list.length
-        ? '<div class="audio-library-list" aria-live="polite">' + list.map(renderTrackRow).join("") + '</div>'
+        ? (slotOnly ? list.map(renderTrackRow).join("") : '<div class="audio-library-list" aria-live="polite">' + list.map(renderTrackRow).join("") + '</div>')
         : (String(query || "").trim() || String(filter || "").trim())
           ? '<p class="audio-library-streaming">No Seraph audio matches that search.</p>'
           : '<p class="audio-library-streaming">No Seraph audio shows here yet. New audio will appear here once it is published.</p>';
@@ -422,6 +422,7 @@ export function renderAudioLibrarySection(query) {
 // client-side against the cached catalog, with no extra fetch.
 export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
   if (!root) return null;
+  const slotOnly = root.dataset && root.dataset.seraphSlot === "grid";
   const CATALOG_KEY = "lightbearer-seraph-catalog-v1";
   const view = { tracks: [], loading: false, error: "", loaded: 0, total: 0, query: String(initialQuery || ""), filter: "" };
 
@@ -435,7 +436,7 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
   function saveCatalogSnapshot() {
     try { localStorage.setItem(CATALOG_KEY, JSON.stringify({ at: Date.now(), tracks: view.tracks })); } catch (_) {}
   }
-  function render() { root.innerHTML = renderEmbeddedTracks(view); }
+  function render() { root.innerHTML = renderEmbeddedTracks({ ...view, slotOnly }); }
   function loadSnapshotIfAny() {
     const snapshot = loadCatalogSnapshot();
     if (snapshot) {
