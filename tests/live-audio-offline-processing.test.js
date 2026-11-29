@@ -59,7 +59,7 @@ test("recording quality: 128 kbps, hq capture and final limiter also cover live 
   assert.match(web, /if \(finalLimiter\)/);
 });
 
-test("recorder bitrate defaults to 64 kbps and honours offline 128 kbps", async () => {
+test("recorder bitrate defaults to 128 kbps and honours explicit values", async () => {
   const { startLiveAudioRecording } = await import("../js/live-audio-recording.js");
   const seen = [];
   class R { constructor(s, o) { seen.push(o.audioBitsPerSecond); this.state = "inactive"; } addEventListener() {} start() {} static isTypeSupported() { return true; } }
@@ -67,5 +67,5 @@ test("recorder bitrate defaults to 64 kbps and honours offline 128 kbps", async 
   startLiveAudioRecording(stream, R, {});
   startLiveAudioRecording(stream, R, { audioBitsPerSecond: 128000 });
   startLiveAudioRecording(stream, R, { audioBitsPerSecond: 99999999 });
-  assert.deepEqual(seen, [64000, 128000, 64000]);
+  assert.deepEqual(seen, [128000, 128000, 128000]);
 });
