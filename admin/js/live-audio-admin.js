@@ -1459,6 +1459,9 @@ async function beginBroadcast(programId, recordBroadcast) {
   let startedProgram = null;
   try {
     if (recordBroadcast) {
+      // Broadcast recording uses the same 128 kbps as offline recordings so
+      // speaker/engine audio is not degraded in the saved take. The live
+      // listener stream itself is unchanged.
       recorder = startLiveAudioRecording(mic.stream, undefined, {
         audioBitsPerSecond: 128000,
         onSegment: segment => uploadAdminLiveAudioSegment(programId, sessionId, segment)

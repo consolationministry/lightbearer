@@ -1193,8 +1193,17 @@ async function refreshLiveAudioData() {
   const requestToken = ++state.liveAudioRequestToken;
   state.liveAudioLoading = true;
   state.liveAudioError = "";
+  let loadTimer = null;
   try {
-    const data = await loadPublicLiveAudioData();
+    const data = await Promise.race([
+      loadPublicLiveAudioData(),
+      new Promise((_, reject) => {
+        loadTimer = window.setTimeout(
+          () => reject(new Error("Live Audio could not reach the church service. Check the connection and try again.")),
+          30000
+        );
+      })
+    ]);
     if (requestToken !== state.liveAudioRequestToken) return;
     state.liveAudioData = data;
     ensureLiveAudioBurstSubscription();
@@ -1219,6 +1228,7 @@ async function refreshLiveAudioData() {
       ? error.message
       : "Live Audio could not load. Check your connection and try again.";
   } finally {
+    if (loadTimer !== null) window.clearTimeout(loadTimer);
     if (requestToken === state.liveAudioRequestToken) {
       state.liveAudioLoading = false;
       if (state.view === "listen") {
@@ -1282,9 +1292,11 @@ async function refreshWaitingLiveAudioSegment() {
 
 function startLiveAudioRefresh() {
   stopLiveAudioRefresh();
+  // Safe 5-minute cadence so the church recordings + Seraph catalog are not
+  // hammered; realtime bursts still update reactions live in between.
   state.liveAudioPollTimer = window.setInterval(function () {
     if (state.view === "listen" && navigator.onLine !== false) void refreshLiveAudioData();
-  }, 25000);
+  }, 300000);
   ensureLiveAudioBurstSubscription();
   state.liveAudioSegmentPollTimer = window.setInterval(function () {
     void refreshWaitingLiveAudioSegment();

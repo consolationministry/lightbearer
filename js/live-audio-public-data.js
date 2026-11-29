@@ -54,13 +54,19 @@ async function resolveRecordingUrl(program) {
   if (!program.recordingPath) return "";
   const cached = RECORDING_URL_CACHE.get(program.recordingPath);
   if (cached && cached.expiresAt > Date.now()) return cached.url;
-  const url = isCloudinaryPublicUrl(program.recordingPath)
-    ? program.recordingPath
-    : parseCloudinaryLiveAudioReference(program.recordingPath)
-      ? await createCloudinaryLiveAudioPlaybackUrl(program.recordingPath)
-      : await createLiveAudioRecordingSignedUrl(program.recordingPath);
-  if (url) RECORDING_URL_CACHE.set(program.recordingPath, { url, expiresAt: Date.now() + 55 * 60 * 1000 });
-  return url;
+  // A failing signed-url lookup must NEVER block the whole catalogue: the
+  // programme row is already loaded; only its playable URL may be missing.
+  try {
+    const url = isCloudinaryPublicUrl(program.recordingPath)
+      ? program.recordingPath
+      : parseCloudinaryLiveAudioReference(program.recordingPath)
+        ? await createCloudinaryLiveAudioPlaybackUrl(program.recordingPath)
+        : await createLiveAudioRecordingSignedUrl(program.recordingPath);
+    if (url) RECORDING_URL_CACHE.set(program.recordingPath, { url, expiresAt: Date.now() + 55 * 60 * 1000 });
+    return url || "";
+  } catch (error) {
+    return "";
+  }
 }
 
 async function resolveLiveAudioSegments(program, segmentIndex) {

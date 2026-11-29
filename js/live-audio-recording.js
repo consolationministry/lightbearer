@@ -35,9 +35,10 @@ export function startLiveAudioRecording(stream, Recorder = globalThis.MediaRecor
   }
 
   const mimeType = chooseMimeType(Recorder);
-  // Live keeps 64 kbps; offline recordings opt in to a higher bitrate.
+  // Default to 128 kbps; a caller may still opt in to a different bitrate
+  // within the safe 32-256 kbps range.
   const bitrate = Number(opts.audioBitsPerSecond);
-  const recorderOptions = { audioBitsPerSecond: Number.isFinite(bitrate) && bitrate >= 32000 && bitrate <= 256000 ? bitrate : 64000 };
+  const recorderOptions = { audioBitsPerSecond: Number.isFinite(bitrate) && bitrate >= 32000 && bitrate <= 256000 ? bitrate : 128000 };
   if (mimeType) recorderOptions.mimeType = mimeType;
   const recorder = new Recorder(stream, recorderOptions);
   const chunks = [];
