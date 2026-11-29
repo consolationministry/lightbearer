@@ -1370,11 +1370,13 @@ function updateMeter() {
 
 async function ensureMicEngine() {
   if (activeMicEngine) return activeMicEngine;
-  // Offline recording captures the voice to a file: force browser echo
-  // cancellation so speakers in the room do not double up on the recording.
-  // The live stream path still uses the default behaviour.
+  // Recording to a file (offline or live broadcast) needs echo control and
+  // the high-quality capture chain so room speakers do not double up and
+  // programme audio keeps its full range. Streaming alone keeps the
+  // lower-latency defaults.
   const offlinePath = offlineStage === "mictest" || offlineStage === "record";
-  activeMicEngine = await createLiveAudioMicEngine({ settings: audioSettings, deviceId: selectedMicrophoneId, forceEchoCancellation: offlinePath, highQualityCapture: offlinePath });
+  const recordPath = offlinePath || activeBroadcastRecordingEnabled;
+  activeMicEngine = await createLiveAudioMicEngine({ settings: audioSettings, deviceId: selectedMicrophoneId, forceEchoCancellation: recordPath, highQualityCapture: recordPath });
   const status = document.querySelector("[data-audio-mic-status]");
   if (status) status.textContent = activeMicEngine.pitchAvailable
     ? "Microphone is on. Speak to check your voice and waveform. " + describeNoiseReduction(activeMicEngine.noiseInfo, audioSettings.noiseGate >= 1)
@@ -1458,6 +1460,7 @@ async function beginBroadcast(programId, recordBroadcast) {
   try {
     if (recordBroadcast) {
       recorder = startLiveAudioRecording(mic.stream, undefined, {
+        audioBitsPerSecond: 128000,
         onSegment: segment => uploadAdminLiveAudioSegment(programId, sessionId, segment)
       });
     }

@@ -46,12 +46,13 @@ test("offline path records the shared mic engine stream and UI is compact and ho
   assert.match(css, /\.audio-offline-actions \.button \{ width: auto; min-height: 38px/);
 });
 
-test("offline-only quality: 128 kbps, hq capture and final limiter; live stays unchanged", async () => {
+test("recording quality: 128 kbps, hq capture and final limiter also cover live broadcast recordings", async () => {
   const admin = await readFile(new URL("../admin/js/live-audio-admin.js", import.meta.url), "utf8");
   assert.match(admin, /startLiveAudioRecording\(engine\.stream, undefined, \{ audioBitsPerSecond: 128000 \}\)/);
-  assert.match(admin, /forceEchoCancellation: offlinePath, highQualityCapture: offlinePath/);
-  // live publisher recording call must not pass a bitrate or the hq flag
-  assert.match(admin, /startLiveAudioRecording\(mic\.stream, undefined, \{\n\s+onSegment/);
+  assert.match(admin, /forceEchoCancellation: recordPath, highQualityCapture: recordPath/);
+  assert.match(admin, /const recordPath = offlinePath \|\| activeBroadcastRecordingEnabled/);
+  // live publisher recording call now passes the same 128 kbps bitrate
+  assert.match(admin, /startLiveAudioRecording\(mic\.stream, undefined, \{\n\s+audioBitsPerSecond: 128000,\n\s+onSegment/);
   assert.doesNotMatch(admin, /createLiveAudioMicEngine\(\{[^}]*highQualityCapture: true/);
   const web = await readFile(new URL("../js/live-audio-webrtc.js", import.meta.url), "utf8");
   assert.match(web, /opts\.highQualityCapture === true/);
