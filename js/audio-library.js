@@ -108,11 +108,26 @@ export async function fetchAllTracks({ type = "", q = "", onPage, concurrency = 
     while (index < pages.length) {
       const page = pages[index];
       index += 1;
-      try {
-        const body = parseTracksEnvelope(await fetchTracks({ type, q, page, limit: PAGE_LIMIT }));
-        all.push(...body.tracks);
-        if (onPage) onPage(body.tracks.slice(), all.length, first.total);
-      } catch (_) { /* one failed page should not kill the whole catalog */ }
+      // Retry a failed page instead of silently dropping it: one 500/429
+      // should not vanish 50 tracks from the catalog without any trace.
+      // After 3 attempts we log and move on so a permanently dead page
+      // cannot wedge the whole load.
+      let ok = false;
+      for (let attempt = 1; attempt <= 3 && !ok; attempt += 1) {
+        try {
+          const body = parseTracksEnvelope(await fetchTracks({ type, q, page, limit: PAGE_LIMIT }));
+          all.push(...body.tracks);
+          if (onPage) onPage(body.tracks.slice(), all.length, first.total);
+          ok = true;
+        } catch (error) {
+          if (error && error.status === 429) {
+            await sleep(error.retryAfterMs || 30000);
+            continue;
+          }
+          if (attempt < 3) await sleep(1200 * attempt);
+          else console.warn("[seraph] track page " + page + " failed after 3 attempts", error && error.message);
+        }
+      }
       if (index < pages.length) await sleep(BACKGROUND_TICK_MS);
     }
   }
@@ -133,6 +148,14 @@ export function fetchCategories() { return fetchJson(API_BASE + "/categories").t
 export function clearAudioLibraryCache() { cache.clear(); inFlight.clear(); etagCache.clear(); }
 
 export const AUDIO_LIBRARY_REFRESH_MS = LOCAL_FRESH_MS;
+
+// Dedicated Seraph player page state: the slug the user tapped Play on.
+// Kept at module level so app.js can read it even when the embedded root
+// is detached during the view switch.
+let currentSeraphTrackSlug = "";
+export function setSeraphPlayTrack(slug) { currentSeraphTrackSlug = String(slug || ""); }
+export function getSeraphPlayTrack() { return currentSeraphTrackSlug; }
+
 
 export function escapeHtml(value) {
   return String(value == null ? "" : value).replace(/[&<>"']/g, (character) => ({
@@ -296,6 +319,28 @@ export function renderAudioLibrary({ categories = [], tracks = [], activeCategor
     '<p class="audio-credit-note">Audio courtesy of <a href="https://www.seraphmedia.com.ng/" target="_blank" rel="noopener noreferrer">Seraph Media - seraphmedia.com.ng</a>. Free to listen, no ads, no paid tier.</p>';
 }
 
+
+export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 0, total = 0 } = {}) {
+  const t = track && track.slug === trackSlug ? track : null;
+  const body = t
+    ? '<section class="audio-seraph-page" data-testid="seraph-player-page" data-seraph-slug="' + escapeHtml(t.slug) + '">' +
+      '<p class="audio-seraph-page-kicker"><button type="button" class="audio-seraph-back" data-action="back-to-live-audio">Back to Listen</button></p>' +
+      '<h1 class="audio-seraph-page-title">' + escapeHtml(t.title) + '</h1>' +
+      (t.artist ? '<p class="audio-seraph-page-artist">' + escapeHtml(t.artist) + '</p>' : '') +
+      '<div class="audio-seraph-player-wrap">' +
+      '<iframe title="' + escapeHtml(t.title) + '" src="' + escapeHtml(t.embed_url) + '" allow="autoplay; encrypted-media" allowfullscreen loading="lazy"></iframe>' +
+      '<p class="audio-card-source">' + trackCredit(t) + '</p></div>' +
+      (t.url ? '<p class="audio-seraph-page-link">View on <a href="' + escapeHtml(t.url) + '" target="_blank" rel="noopener noreferrer">Seraph Media</a></p>' : '') +
+      '</section>'
+    : '<section class="audio-seraph-page" data-testid="seraph-player-page" data-seraph-missing="true">' +
+      '<p class="audio-seraph-page-kicker"><button type="button" class="audio-seraph-back" data-action="back-to-live-audio">Back to Listen</button></p>' +
+      (loaded > 0 && total > loaded
+        ? '<p class="audio-library-streaming" role="status">Loading the full Seraph catalog (' + loaded + ' of ' + total + ' loaded).</p>'
+        : '<p class="audio-library-streaming" role="alert">That track is not in the loaded Seraph catalog yet.</p>') +
+      '</section>';
+  return body;
+}
+
 export async function initAudioLibrary(root) {
   if (!root) return;
   const view = { categories: [], tracks: [], activeCategory: "", query: "", loading: true, error: "", page: 1, loaded: 0, total: 0, catalogReady: false };
@@ -390,14 +435,15 @@ export async function initAudioLibrary(root) {
     const tab = event.target.closest("[data-audio-category]");
     if (tab) { view.activeCategory = tab.dataset.audioCategory || ""; view.page = 1; void load(); return; }
     const play = event.target.closest("[data-audio-play]");
-    if (!play) return;
-    const wrap = play.parentElement.querySelector(".audio-player-wrap");
-    const iframe = wrap && wrap.querySelector("iframe");
-    const open = wrap.hidden;
-    wrap.hidden = !open;
-    play.setAttribute("aria-expanded", String(open));
-    play.textContent = open ? "Close player" : "Play";
-    if (open && iframe && !iframe.src) iframe.src = iframe.dataset.src || iframe.getAttribute("src");
+    if (!play || !play.dataset.audioPlay) return;
+    // Same rule as the embedded list: Play opens the dedicated player page.
+    setSeraphPlayTrack(play.dataset.audioPlay);
+    if (root.dataset) root.dataset.seraphPlay = play.dataset.audioPlay;
+    try {
+      const nav = new CustomEvent("seraph:open-player", { detail: { slug: play.dataset.audioPlay }, bubbles: true });
+      if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(nav);
+      else if (typeof document !== "undefined" && document.dispatchEvent) document.dispatchEvent(nav);
+    } catch (_) {}
   });
   root.addEventListener("submit", (event) => {
     const form = event.target.closest("[data-audio-search]");
@@ -458,17 +504,18 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
       return;
     }
     const play = event.target.closest("[data-audio-play]");
-    if (!play) return;
-    const row = play.closest("[data-testid^='audio-seraph-']") || play.parentElement;
-    const wrap = row && row.querySelector(".audio-player-wrap");
-    const iframe = wrap && wrap.querySelector("iframe");
-    if (!wrap) return;
-    const open = wrap.hidden;
-    wrap.hidden = !open;
-    play.setAttribute("aria-expanded", String(open));
-    play.setAttribute("aria-label", (open ? "Pause " : "Play ") + (play.getAttribute("aria-label") || "").replace(/^(Play|Pause)\s/, ""));
-    if (open && iframe && !iframe.src) { iframe.src = iframe.dataset.src || ""; }
-    if (!open) { try { iframe && iframe.contentWindow && iframe.contentWindow.postMessage({ event: "pause" }, "*"); } catch (_) {} }
+    if (!play || !play.dataset.audioPlay) return;
+    // Wale asked Play to open a dedicated player page, not expand the embed inside the card.
+    // Do NOT unhide/expand the inline iframe here. Flash the slug on the root and
+    // let app.js switch to the player view; the embedded controller stays alive
+    // even when the root is detached during navigation.
+    setSeraphPlayTrack(play.dataset.audioPlay);
+    if (root.dataset) root.dataset.seraphPlay = play.dataset.audioPlay;
+    try {
+      const nav = new CustomEvent("seraph:open-player", { detail: { slug: play.dataset.audioPlay }, bubbles: true });
+      if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(nav);
+      else if (typeof document !== "undefined" && document.dispatchEvent) document.dispatchEvent(nav);
+    } catch (_) {}
   });
 
   const api = {
@@ -482,6 +529,12 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
       root.dataset.seraphFilter = view.filter;
       render();
     },
+    getTrack(slug) {
+      const list = cleanTracks(view.tracks);
+      return list.find((t) => t.slug === slug) || null;
+    },
+    get loaded() { return view.loaded; },
+    get total() { return view.total; },
     get query() { return view.query; },
     get filter() { return view.filter; }
   };
@@ -507,14 +560,24 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
           while (index < pages.length) {
             const page = pages[index];
             index += 1;
-            try {
-              const body = parseTracksEnvelope(await fetchTracks({ page, limit: PAGE_LIMIT }));
-              view.tracks = view.tracks.concat(body.tracks);
-              view.loaded = view.tracks.length;
-              render();
-            } catch (error) {
-              if (error && error.status === 429) { await sleep(error.retryAfterMs || 30000); continue; }
-              break;
+            // A single failed page used to break here, silently dropping every later page.
+            // Retry up to 3 times instead of breaking.
+            let ok = false;
+            for (let attempt = 1; attempt <= 3 && !ok; attempt += 1) {
+              try {
+                const body = parseTracksEnvelope(await fetchTracks({ page, limit: PAGE_LIMIT }));
+                view.tracks = view.tracks.concat(body.tracks);
+                view.loaded = view.tracks.length;
+                render();
+                ok = true;
+              } catch (error) {
+                if (error && error.status === 429) {
+                  await sleep(error.retryAfterMs || 30000);
+                  continue;
+                }
+                if (attempt < 3) await sleep(1200 * attempt);
+                else console.warn("[seraph] track page " + page + " failed after 3 attempts", error && error.message);
+              }
             }
             if (index < pages.length) await sleep(BACKGROUND_TICK_MS);
           }

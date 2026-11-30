@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { renderAudioLibrarySection, renderEmbeddedTracks, renderTrackRow, trackMatchesQuery, trackMatchesFilter, renderEmbeddedFilterTabs, cleanTracks } from "../js/audio-library.js";
+import { renderAudioLibrarySection, renderEmbeddedTracks, renderTrackRow, trackMatchesQuery, trackMatchesFilter, renderEmbeddedFilterTabs, cleanTracks, renderSeraphPlayerPage } from "../js/audio-library.js";
 import { renderLiveAudioPage } from "../js/live-audio-views.js";
 
 const church = { id: "p1", status: "published", title: "Sunday Service", speaker: "Pastor A", onAir: false, liveSessionId: "", category: "Sunday Service", recordingUrl: "https://example.invalid/r.mp3", date: "2026-01-01" };
@@ -88,4 +88,23 @@ test("embedded filter tabs restore the All option and split music hymns messages
   assert.match(hymnHtml, /audio-seraph-h1/);
   assert.doesNotMatch(hymnHtml, /audio-seraph-m1/);
   assert.doesNotMatch(hymnHtml, /audio-seraph-msg1/);
+});
+
+test("dedicated seraph player page renders the selected track embed-only", () => {
+  const track = { slug: "holy-holy", title: "Holy Holy", artist: "Seraph Choir", durr: "3:12", url: "https://www.seraphmedia.com.ng/tracks/holy-holy", embed_url: "https://www.seraphmedia.com.ng/embed/holy-holy" };
+  const html = renderSeraphPlayerPage({ track, trackSlug: "holy-holy", loaded: 3874, total: 3874 });
+  assert.match(html, /data-testid="seraph-player-page"/);
+  assert.match(html, /data-seraph-slug="holy-holy"/);
+  assert.match(html, /Holy Holy/);
+  assert.match(html, /src="https:\/\/www\.seraphmedia\.com\.ng\/embed\/holy-holy"/);
+  assert.match(html, /Seraph Media/);
+  assert.match(html, /data-action="back-to-live-audio"/);
+  assert.doesNotMatch(html, /<audio/);
+});
+
+test("dedicated seraph player page shows proper states when track is missing", () => {
+  const loading = renderSeraphPlayerPage({ track: null, trackSlug: "missing", loaded: 50, total: 3874 });
+  assert.match(loading, /Loading the full Seraph catalog \(50 of 3874 loaded\)/);
+  const gone = renderSeraphPlayerPage({ track: null, trackSlug: "missing", loaded: 3874, total: 3874 });
+  assert.match(gone, /not in the loaded Seraph catalog yet/);
 });

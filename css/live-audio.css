@@ -605,3 +605,18 @@ body > .audio-float-emoji { position: fixed; z-index: 2000; }
 .audio-listener-play{width:76px;height:76px;background:var(--lb-blue);color:#fff;box-shadow:0 10px 28px rgba(29,78,216,.45),0 0 0 6px rgba(96,165,250,.18)}
 .audio-listener-play:hover{background:var(--lb-blue-dark)}
 .audio-reactions,.audio-comments{width:100%;text-align:left}
+
+/* Dedicated Seraph player page (opened when Play is tapped on a Seraph card). */
+.audio-seraph-page { width:min(100%,860px); margin:0 auto; padding:18px 20px 28px; color:var(--ink,#f4f6ff); }
+.audio-seraph-page-kicker { margin:0 0 12px; }
+.audio-seraph-back { display:inline-flex; min-height:36px; align-items:center; padding:8px 14px; border:1px solid #26364e; border-radius:999px; color:#e8ecf6; background:#0a1422; font:inherit; font-size:.78rem; font-weight:700; cursor:pointer; }
+.audio-seraph-back:hover { border-color:#624cf3; }
+.audio-seraph-page-title { margin:0; font-size:clamp(1.25rem,4vw,1.7rem); font-weight:820; line-height:1.2; }
+.audio-seraph-page-artist { margin:6px 0 0; color:#a3aec2; font-size:.85rem; }
+.audio-seraph-player-wrap { margin-top:16px; }
+.audio-seraph-player-wrap iframe { width:100%; height:320px; border:1px solid #1c2b41; border-radius:16px; background:#000; display:block; }
+.audio-seraph-page-link { margin-top:14px; color:#a3aec2; font-size:.8rem; }
+.audio-seraph-page-link a { color:#a99cff; }
+@media (max-width:620px) {
+  .audio-seraph-player-wrap iframe { height:260px; }
+}
