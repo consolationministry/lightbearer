@@ -254,7 +254,7 @@ export function renderLiveAudioListener(data, programId, options) {
   const opts = options || {};
   const program = data.programs.find(function (item) { return item.id === programId && item.status === "published"; });
   const header = '<header class="audio-listener-header"><button class="audio-listener-back" type="button" data-action="back-to-live-audio" aria-label="Back to programme library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' +
-    '<div class="audio-listener-brand"><img src="./assets/church-logo-placeholder.png" alt="" width="42" height="42"><span><strong>C&S Bible Church</strong><small>Audio Stream</small></span></div>' +
+    '<span class="audio-listener-now" aria-hidden="true">NOW PLAYING</span><div class="audio-listener-brand"><img src="./assets/church-logo-placeholder.png" alt="" width="42" height="42"><span><strong>C&S Bible Church</strong><small>Audio Stream</small></span></div>' +
     '<button class="audio-listener-header-profile" type="button" data-action="navigate" data-view="settings" aria-label="Open profile and settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button></header>';
   if (!program) {
     return '<section class="page audio-listener-page">' + header + '<div class="audio-listener-content">' +

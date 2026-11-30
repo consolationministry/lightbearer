@@ -213,6 +213,7 @@ function updatePlayerControls(audio, controller) {
     playButton.setAttribute("aria-label", (playing ? "Pause " : "Play ") + (isLive ? "live audio" : "recording"));
     if (playIcon) playIcon.textContent = playing ? "Ⅱ" : "▶";
     playButton.classList.toggle("is-playing", playing);
+    const disc = root.querySelector(".audio-listener-disc"); if (disc) disc.classList.toggle("is-paused", !playing);
   }
   if (muteButton) {
     const muted = audio.muted || audio.volume === 0;

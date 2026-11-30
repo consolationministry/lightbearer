@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ANDROID_APK_ASSET, APP_VERSION, getAndroidApkRelease, isNewerVersion } from "../js/version.js";
+import { ANDROID_APK_ASSET, ANDROID_LATEST_APK_URL, APP_VERSION, buildAndroidApkUrlFromTag, getAndroidApkRelease, isNewerVersion, parseLatestReleaseRedirectUrl } from "../js/version.js";
 
 const PACKAGE_VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
@@ -80,4 +80,22 @@ test("release-list payload and member/admin asset names map to apkUrl and releas
   assert.equal(getAndroidApkRelease(null, "1.17.6"), null);
   assert.equal(getAndroidApkRelease([{ tag_name: "v9.9.9", draft: true, assets: releases[0].assets }], "1.17.6"), null);
   assert.equal(getAndroidApkRelease([{ tag_name: "v9.9.9", assets: [{ name: "other.apk", browser_download_url: "https://github.com/consolationministry/lightbearer/releases/download/v9.9.9/other.apk" }] }], "1.17.6"), null);
+});
+
+test("regressions: latest-release redirect builds a real member and admin APK URL", () => {
+  assert.equal(ANDROID_LATEST_APK_URL, "https://github.com/consolationministry/lightbearer/releases/latest/download/cns-lightbearer-android.apk");
+  assert.equal(parseLatestReleaseRedirectUrl("https://github.com/consolationministry/lightbearer/releases/tag/v1.17.11"), "v1.17.11");
+  assert.equal(parseLatestReleaseRedirectUrl("https://github.com/consolationministry/lightbearer/releases/tag/v1.17.11?foo=1"), "v1.17.11");
+  assert.equal(parseLatestReleaseRedirectUrl("https://github.com/consolationministry/lightbearer/releases"), null);
+  assert.equal(parseLatestReleaseRedirectUrl(""), null);
+  assert.equal(parseLatestReleaseRedirectUrl(undefined), null);
+  assert.equal(buildAndroidApkUrlFromTag("v1.17.11"), "https://github.com/consolationministry/lightbearer/releases/download/v1.17.11/cns-lightbearer-android.apk");
+  assert.equal(buildAndroidApkUrlFromTag("v1.17.11", "cns-lightbearer-admin.apk"), "https://github.com/consolationministry/lightbearer/releases/download/v1.17.11/cns-lightbearer-admin.apk");
+  // A missing or malformed tag or asset name must never produce a URL the downloader rejects.
+  assert.equal(buildAndroidApkUrlFromTag(""), null);
+  assert.equal(buildAndroidApkUrlFromTag(undefined), null);
+  assert.equal(buildAndroidApkUrlFromTag("1.17.11"), null);
+  assert.equal(buildAndroidApkUrlFromTag("v1.17.11", ""), null);
+  assert.equal(buildAndroidApkUrlFromTag("v1.17.11", "../evil.apk"), null);
+  assert.equal(buildAndroidApkUrlFromTag("v1.17.11", "https://attacker.example/x.apk"), null);
 });

@@ -1,9 +1,22 @@
-export const APP_VERSION = "1.17.10";
+export const APP_VERSION = "1.17.11";
 export const ANDROID_RELEASES_API = "https://api.github.com/repos/consolationministry/lightbearer/releases";
-export const ANDROID_LATEST_APK_URL = "https://github.com/consolationministry/lightbearer/releases/latest/download/lightbearer.apk";
+export const ANDROID_LATEST_APK_URL = "https://github.com/consolationministry/lightbearer/releases/latest/download/cns-lightbearer-android.apk";
 // Member Android build asset name as published by the release workflow.
 // Keep in step with .github/workflows/android-release.yml asset naming.
 export const ANDROID_APK_ASSET = "cns-lightbearer-android.apk";
+
+export function buildAndroidApkUrlFromTag(tag, assetName = ANDROID_APK_ASSET) {
+  const normalizedTag = String(tag == null ? "" : tag).trim();
+  const asset = String(assetName == null ? "" : assetName).trim();
+  if (!/^v\d+\.\d+\.\d+$/.test(normalizedTag)) return null;
+  if (!/^[^/\s]+\.apk$/.test(asset)) return null;
+  return "https://github.com/consolationministry/lightbearer/releases/download/" + normalizedTag + "/" + asset;
+}
+
+export function parseLatestReleaseRedirectUrl(finalUrl) {
+  const match = String(finalUrl == null ? "" : finalUrl).match(/\/releases\/tag\/(v\d+\.\d+\.\d+)\/?(?:[?#]|$)/);
+  return match ? match[1] : null;
+}
 
 function parseVersion(value) {
   const normalized = String(value == null ? "" : value).trim().replace(/^v/i, "");
