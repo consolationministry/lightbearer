@@ -68,9 +68,8 @@ async function fetchJson(url) {
     const freshEtag = response.headers && response.headers.get && response.headers.get("etag");
     if (freshEtag) etagCache.set(url, freshEtag);
     const body = await response.json();
-    const data = body && typeof body === "object" && "data" in body ? body.data : body;
-    writeCache(url, data);
-    return data;
+    writeCache(url, body);
+    return body;
   });
   inFlight.set(url, pending);
   try { return await pending; } finally { inFlight.delete(url); }
@@ -129,8 +128,8 @@ export function sortTracks(tracks) {
     return String(b.title || "").localeCompare(String(a.title || ""));
   });
 }
-export function fetchTrack(slug) { return fetchJson(API_BASE + "/tracks/" + encodeURIComponent(slug)); }
-export function fetchCategories() { return fetchJson(API_BASE + "/categories"); }
+export function fetchTrack(slug) { return fetchJson(API_BASE + "/tracks/" + encodeURIComponent(slug)).then(function (body) { return body && typeof body === "object" && "data" in body ? body.data : body; }); }
+export function fetchCategories() { return fetchJson(API_BASE + "/categories").then(function (body) { return body && typeof body === "object" && "data" in body ? body.data : body; }); }
 export function clearAudioLibraryCache() { cache.clear(); inFlight.clear(); etagCache.clear(); }
 
 export const AUDIO_LIBRARY_REFRESH_MS = LOCAL_FRESH_MS;
@@ -253,7 +252,7 @@ export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loa
   };
   const list = cleaned.filter(function (track) { return trackMatchesFilter(track, filter) && trackMatchesQuery(track, query); });
   const streamingNote = total > loaded && loaded > 0
-    ? '<p class="audio-library-streaming" role="status">Showing ' + loaded + ' of ' + total + ' Seraph tracks <span class="audio-library-streaming-dot" aria-hidden="true"></span> loading more… All shows the full catalog as it loads.</p>'
+    ? '<p class="audio-library-streaming" role="status">Showing ' + loaded + ' of ' + total + ' Seraph API tracks (API catalog total) <span class="audio-library-streaming-dot" aria-hidden="true"></span> loading more… All shows the full catalog as it loads.</p>'
     : loading && total > 0
     ? '<p class="audio-library-streaming" role="status">Loading the full Seraph catalog…</p>'
     : "";
@@ -546,8 +545,15 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
       const first = await fetchTracks({ page: 1, limit: PAGE_LIMIT }).catch(() => null);
       if (!first) return;
       const envelope = parseTracksEnvelope(first);
+      const totalPages = Math.max(1, Math.ceil((envelope.total || envelope.tracks.length) / PAGE_LIMIT));
       const bySlug = new Map(view.tracks.map((t) => [t.slug, t]));
       for (const t of envelope.tracks) if (!bySlug.has(t.slug)) view.tracks.push(t);
+      for (let page = 2; page <= totalPages; page += 1) {
+        const body = parseTracksEnvelope(await fetchTracks({ page, limit: PAGE_LIMIT }).catch(function () { return null; }));
+        if (!body || !body.tracks.length) break;
+        for (const t of body.tracks) if (!bySlug.has(t.slug)) { bySlug.set(t.slug, t); view.tracks.push(t); }
+        await sleep(BACKGROUND_TICK_MS);
+      }
       view.total = envelope.total;
       view.loaded = view.tracks.length;
       saveCatalogSnapshot();

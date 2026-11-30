@@ -246,6 +246,21 @@ body.audio-library-mode .toast { bottom: calc(94px + env(safe-area-inset-bottom)
 .audio-library-row-player { margin-top: 4px; }
 /* Embedded Seraph items flow in the same grid as the church cards. */
 .audio-library-seraph-slot { display: contents; }
+/* slot root lives inside .audio-library-list (the grid). contents keeps
+   Seraph cards as direct grid items (2 phone / 3 tablet / 5 desktop).
+   Without it the slot is one grid item and cards stack in one column. */
+#audio-library-root.audio-library-seraph-slot { display: contents; }
+#audio-library-root > .audio-library-seraph { display: contents; }
+#audio-library-root > .audio-library-seraph > .audio-library-seraph-heading,
+#audio-library-root > .audio-library-seraph > .audio-filter-tabs,
+#audio-library-root > .audio-library-seraph > .audio-library-credit,
+#audio-library-root > .audio-library-seraph > .audio-library-streaming,
+#audio-library-root > .audio-library-seraph > .audio-library-empty {
+  grid-column: 1 / -1;
+}
+#audio-library-root > .audio-library-seraph > .audio-library-seraph-heading { margin: 18px 0 10px; color: var(--ink); font-size: 1rem; font-weight: 800; }
+#audio-library-root > .audio-library-seraph > .audio-library-seraph-heading span { color: var(--muted); font-size: .8rem; font-weight: 600; }
+section#audio-library-root:not(.audio-library-seraph-slot) > .audio-library-seraph { display: block; }
 [data-seraph-slot] .audio-library-row { min-width: 0; }
 .audio-library-empty { display: grid; min-height: 160px; justify-items: center; align-content: center; padding: 20px; border: 1px dashed #26364e; border-radius: 15px; color: var(--muted); text-align: center; }
 .audio-library-empty-icon { color: #8f7aff; }
