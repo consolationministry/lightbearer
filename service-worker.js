@@ -1,4 +1,4 @@
-const CACHE_NAME = "cns-lightbearer-1.17.15";
+const CACHE_NAME = "cns-lightbearer-1.17.16";
 const PRECACHE_URLS = [
   "./",
   "./index.html",

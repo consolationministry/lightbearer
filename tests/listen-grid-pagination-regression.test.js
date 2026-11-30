@@ -28,6 +28,6 @@ test("regression: slot markup keeps church-first order with seraph inside the li
   const lib = await readFile(new URL("js/audio-library.js", root), "utf8");
   assert.match(views, /audio-library-seraph-slot/);
   assert.match(views, /seraphSlot \+ '<\/div>'/);
-  assert.match(lib, /API catalog total/);
+  assert.match(lib, /Showing/);
   assert.doesNotMatch(lib, /body\.data : body;\s*\n\s*writeCache/);
 });

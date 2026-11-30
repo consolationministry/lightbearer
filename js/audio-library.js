@@ -4,12 +4,15 @@
 // do not refetch. Playback uses the track embed_url iframe player because
 // raw audio files are not part of the API.
 const API_BASE = "https://www.seraphmedia.com.ng/api/v1";
-// Seraph API live measurement (2026-11-28): server caps limit at 50 per page,
-// cache-control max-age=3600 (Cloudflare s-maxage=21600). Total 3830 tracks
-// (message 3511, music 319). Fetching all at once = ~77 requests, which would
-// hammer the ~60 req/min visitor limit. So we keep a persistent local
-// snapshot and stream remaining pages in the background, a few at a time,
-// while the user sees and hears the first page immediately.
+// Seraph API live measurement: server caps limit at 50 per page,
+// cache-control max-age=3600 (Cloudflare s-maxage=21600). Total 3,874 tracks
+// (message 3,488, music 354, hymns 32) in 78 pages, last page 24.
+// Fetching all pages at once = 78 requests, which would hammer the ~60 req/min
+// visitor limit. So we keep a persistent local snapshot and stream remaining
+// pages in the background, a few at a time, while the user sees and hears the
+// first page immediately. The API serves a few duplicate slugs across pages;
+// the library renders every record (no dedupe) so the All view count matches
+// the API total exactly.
 const PAGE_LIMIT = 50;
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6h hard expiry, matches API s-maxage window
 const LOCAL_FRESH_MS = 1000 * 60 * 5; // local snapshot <5m old is served instantly, then revalidated
@@ -95,44 +98,81 @@ export function parseTracksEnvelope(body) {
   return { tracks, total: Number(body.total) || tracks.length, page: Number(body.page) || 1, next: body.next || null };
 }
 
-export async function fetchAllTracks({ type = "", q = "", onPage, concurrency = BACKGROUND_PAGES_PER_TICK } = {}) {
-  const first = parseTracksEnvelope(await fetchTracks({ type, q, page: 1, limit: PAGE_LIMIT }));
-  const all = first.tracks.slice();
-  if (onPage) onPage(first.tracks.slice(), all.length, first.total);
-  const totalPages = Math.max(1, Math.ceil((first.total || first.tracks.length) / PAGE_LIMIT));
-  if (totalPages <= 1 || !first.total) return all;
-  const pages = [];
-  for (let page = 2; page <= totalPages; page += 1) pages.push(page);
+// Drives the full Seraph catalog load: every page in the envelope
+// (78 pages x 50 = 3,874 tracks today) is fetched until the whole catalog
+// is in memory. Fatal failures are reported via onPageError and the page is
+// queued in failedPages so a single dead page cannot silently drop tracks
+// or block the rest. fetchPage is injected so the loop is unit-testable;
+// the default uses the real API client. Returns the accumulated records in
+// API order (page 1 first), exactly as the API serves them.
+export async function fetchAllPages({ fetchPage, total, onPage, onPageError, concurrency = BACKGROUND_PAGES_PER_TICK, tickMs = BACKGROUND_TICK_MS } = {}) {
+  const tracks = [];
+  const failedPages = [];
+  if (!fetchPage) throw new Error("fetchAllPages requires a fetchPage function");
+  const totalPages = Math.max(1, Math.ceil((Number(total) || 1) / PAGE_LIMIT));
+  const pending = [];
+  for (let page = 1; page <= totalPages; page += 1) pending.push(page);
   let index = 0;
+  let fatal = null;
   async function worker() {
-    while (index < pages.length) {
-      const page = pages[index];
+    while (index < pending.length && !fatal) {
+      const page = pending[index];
       index += 1;
-      // Retry a failed page instead of silently dropping it: one 500/429
-      // should not vanish 50 tracks from the catalog without any trace.
-      // After 3 attempts we log and move on so a permanently dead page
-      // cannot wedge the whole load.
       let ok = false;
-      for (let attempt = 1; attempt <= 3 && !ok; attempt += 1) {
+      for (let attempt = 1; attempt <= 4 && !ok; attempt += 1) {
         try {
-          const body = parseTracksEnvelope(await fetchTracks({ type, q, page, limit: PAGE_LIMIT }));
-          all.push(...body.tracks);
-          if (onPage) onPage(body.tracks.slice(), all.length, first.total);
+          const envelope = parseTracksEnvelope(await fetchPage({ page, limit: PAGE_LIMIT }));
+          if (!envelope.tracks.length && envelope.total > 0 && page > 1) {
+            const err = new Error("Track page " + page + " returned no tracks.");
+            err.page = page;
+            throw err;
+          }
+          tracks.push(...envelope.tracks);
+          if (onPage) onPage(envelope.tracks.slice(), tracks.length, Number(total) || tracks.length);
           ok = true;
         } catch (error) {
+          if (error && error.fatal) {
+            fatal = error;
+            if (onPageError) onPageError({ page, error, fatal: true });
+            break;
+          }
           if (error && error.status === 429) {
+            if (onPageError) onPageError({ page, error, fatal: false });
             await sleep(error.retryAfterMs || 30000);
             continue;
           }
-          if (attempt < 3) await sleep(1200 * attempt);
-          else console.warn("[seraph] track page " + page + " failed after 3 attempts", error && error.message);
+          if (attempt === 4) {
+            const failure = { page, error };
+            failedPages.push(failure);
+            if (onPageError) onPageError({ page, error, fatal: false });
+            console.warn("[seraph] track page " + page + " failed after 4 attempts", error && error.message);
+          } else {
+            await sleep(1200 * attempt);
+          }
         }
       }
-      if (index < pages.length) await sleep(BACKGROUND_TICK_MS);
+      if (index < pending.length) await sleep(tickMs);
     }
   }
-  await Promise.all(Array.from({ length: Math.min(concurrency, pages.length) }, () => worker()));
-  return all;
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, pending.length)) }, () => worker()));
+  return { tracks, failedPages, fatal, total: Number(total) || tracks.length, pagesFetched: totalPages - failedPages.length };
+}
+
+// One line the UI can read to know whether the full catalog is in memory.
+export function catalogStatus({ loaded = 0, total = 0, failedPages = [], loading = false, error = "" } = {}) {
+  const failed = Array.isArray(failedPages) ? failedPages.length : 0;
+  if (error) return { complete: false, message: "The full Seraph catalog could not be loaded. Please try again." };
+  if (total > 0 && loaded >= total) return { complete: true, message: "" };
+  if (failed > 0 && !loading) return { complete: false, message: "Some Seraph tracks could not be loaded. Please try again." };
+  if (loading) return { complete: false, message: "Loading the full Seraph catalog (" + loaded + " of " + total + " loaded)." };
+  return { complete: false, message: "Loading the full Seraph catalog (" + loaded + " of " + total + " loaded)." };
+}
+
+// The All view renders one card per record the API returned, so the
+// displayed count must match the API total (3,874 records today), not a
+// deduplicated or first-page subset.
+export function countRenderableTracks(tracks) {
+  return cleanTracks(tracks).length;
 }
 
 export function sortTracks(tracks) {
@@ -265,7 +305,7 @@ export function renderEmbeddedFilterTabs(activeFilter = "", counts = {}) {
   return '<div class="audio-cat-tabs audio-filter-tabs" role="tablist" aria-label="Seraph audio filters">' + rows + '</div>';
 }
 
-export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loading = false, error = "", loaded = 0, total = 0, slotOnly = false } = {}) {
+export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loading = false, error = "", loaded = 0, total = 0, failedPages = [], slotOnly = false } = {}) {
   const cleaned = cleanTracks(tracks);
   const counts = {
     all: cleaned.length,
@@ -274,10 +314,10 @@ export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loa
     message: cleaned.filter(function (track) { return trackMatchesFilter(track, "message"); }).length
   };
   const list = cleaned.filter(function (track) { return trackMatchesFilter(track, filter) && trackMatchesQuery(track, query); });
-  const streamingNote = total > loaded && loaded > 0
-    ? '<p class="audio-library-streaming" role="status">Showing ' + loaded + ' of ' + total + ' Seraph API tracks (API catalog total) <span class="audio-library-streaming-dot" aria-hidden="true"></span> loading more… All shows the full catalog as it loads.</p>'
-    : loading && total > 0
-    ? '<p class="audio-library-streaming" role="status">Loading the full Seraph catalog…</p>'
+  const status = catalogStatus({ loaded, total, failedPages, loading, error });
+  const streamingNote = status.message
+    ? '<p class="audio-library-streaming" role="' + (error || (Array.isArray(failedPages) && failedPages.length) ? "alert" : "status") + '">' + escapeHtml(status.message) +
+      ((error || (Array.isArray(failedPages) && failedPages.length)) ? ' <button type="button" class="audio-library-retry" data-audio-retry>Retry</button>' : "") + '</p>'
     : "";
   const body = loading && !list.length
     ? '<p class="audio-library-streaming" role="status">Loading Seraph audio…</p>'
@@ -295,10 +335,13 @@ export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loa
     '<p class="audio-card-source audio-library-credit">Audio courtesy of <a href="https://www.seraphmedia.com.ng/" target="_blank" rel="noopener noreferrer">Seraph Media - seraphmedia.com.ng</a>. Free to listen, no ads, no paid tier.</p></section>';
 }
 
-export function renderAudioLibrary({ categories = [], tracks = [], activeCategory = "", query = "", loading = false, error = "", page = 1, loaded = 0, total = 0, catalogReady = false } = {}) {
+export function renderAudioLibrary({ categories = [], tracks = [], activeCategory = "", query = "", loading = false, error = "", page = 1, loaded = 0, total = 0, failedPages = [], catalogReady = false } = {}) {
   const list = cleanTracks(tracks);
+  const failedCount = Array.isArray(failedPages) ? failedPages.length : 0;
   const streamingNote = !loading && total > list.length && loaded > 0
     ? '<p class="audio-status" role="status">Showing ' + list.length + ' of ' + total + ' tracks — the rest are still loading.</p>'
+    : failedCount
+    ? '<p class="audio-status" role="alert">Some Seraph tracks could not be loaded. Please try again. <button type="button" class="audio-library-retry" data-audio-retry>Retry</button></p>'
     : "";
   const cards = list.map(renderTrackCard).join("");
   const body = loading
@@ -343,7 +386,7 @@ export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 
 
 export async function initAudioLibrary(root) {
   if (!root) return;
-  const view = { categories: [], tracks: [], activeCategory: "", query: "", loading: true, error: "", page: 1, loaded: 0, total: 0, catalogReady: false };
+  const view = { categories: [], tracks: [], activeCategory: "", query: "", loading: true, error: "", page: 1, loaded: 0, total: 0, failedPages: [], catalogReady: false };
   const CATALOG_KEY = "lightbearer-seraph-catalog-v1";
 
   function render() { root.innerHTML = renderAudioLibrary(view); }
@@ -361,7 +404,7 @@ export async function initAudioLibrary(root) {
   let loadToken = 0;
   async function load() {
     const token = ++loadToken;
-    view.loading = true; view.error = ""; view.catalogReady = false; view.loaded = 0;
+    view.loading = true; view.error = ""; view.catalogReady = false; view.loaded = 0; view.failedPages = []; view.tracks = []; view.total = 0;
     render();
     try {
       const [categories, first] = await Promise.all([
@@ -370,39 +413,33 @@ export async function initAudioLibrary(root) {
       ]);
       view.categories = Array.isArray(categories) ? categories : (categories && categories.data) || [];
       if (token !== loadToken) return;
-      if (!first) { view.error = "Audio library could not be loaded right now."; return; }
+      if (!first) { view.error = "Audio library could not be loaded right now."; view.loading = false; render(); return; }
       const envelope = parseTracksEnvelope(first);
-      view.tracks = envelope.tracks;
+      const type = view.activeCategory;
+      const q = view.query;
       view.total = envelope.total;
-      view.loaded = envelope.tracks.length;
-      view.loading = false;
-      render();
-      const totalPages = Math.max(1, Math.ceil(envelope.total / PAGE_LIMIT));
-      if (totalPages > 1) {
-        const pages = [];
-        for (let page = 2; page <= totalPages; page += 1) pages.push(page);
-        let index = 0;
-        async function worker() {
-          while (index < pages.length) {
-            const page = pages[index];
-            index += 1;
-            try {
-              const body = parseTracksEnvelope(await fetchTracks({ type: view.activeCategory, q: view.query, page, limit: PAGE_LIMIT }));
-              if (token !== loadToken) return;
-              view.tracks = view.tracks.concat(body.tracks);
-              view.loaded = view.tracks.length;
-              render();
-            } catch (error) {
-              if (error && error.status === 429) { await sleep(error.retryAfterMs || 30000); continue; }
-              break;
-            }
-            if (index < pages.length) await sleep(BACKGROUND_TICK_MS);
-          }
-        }
-        await Promise.all(Array.from({ length: Math.min(BACKGROUND_PAGES_PER_TICK, pages.length) }, () => worker()));
-      }
+      const result = await fetchAllPages({
+        fetchPage: (opts) => fetchTracks(Object.assign({}, opts, { type, q })),
+        total: envelope.total,
+        onPage: (pageTracks) => {
+          if (token !== loadToken) return;
+          view.tracks = view.tracks.concat(pageTracks);
+          view.loaded = view.tracks.length;
+          view.loading = true;
+          render();
+        },
+        onPageError: () => {}
+      });
       if (token !== loadToken) return;
-      view.catalogReady = true;
+      view.tracks = result.tracks;
+      view.loaded = result.tracks.length;
+      view.total = result.total;
+      view.failedPages = result.failedPages;
+      view.loading = false;
+      view.catalogReady = result.failedPages.length === 0 && !result.fatal;
+      if (result.failedPages.length || result.fatal) {
+        view.error = "Some Seraph tracks could not be loaded. Please try again.";
+      }
       saveCatalogSnapshot();
       render();
     } catch (error) {
@@ -434,6 +471,8 @@ export async function initAudioLibrary(root) {
   root.addEventListener("click", (event) => {
     const tab = event.target.closest("[data-audio-category]");
     if (tab) { view.activeCategory = tab.dataset.audioCategory || ""; view.page = 1; void load(); return; }
+    const retry = event.target.closest("[data-audio-retry]");
+    if (retry) { void load(); return; }
     const play = event.target.closest("[data-audio-play]");
     if (!play || !play.dataset.audioPlay) return;
     // Same rule as the embedded list: Play opens the dedicated player page.
@@ -469,7 +508,7 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
   if (!root) return null;
   const slotOnly = root.dataset && root.dataset.seraphSlot === "grid";
   const CATALOG_KEY = "lightbearer-seraph-catalog-v1";
-  const view = { tracks: [], loading: false, error: "", loaded: 0, total: 0, query: String(initialQuery || ""), filter: "" };
+  const view = { tracks: [], loading: false, error: "", loaded: 0, total: 0, failedPages: [], query: String(initialQuery || ""), filter: "" };
 
   function loadCatalogSnapshot() {
     try {
@@ -496,6 +535,8 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
   }
 
   root.addEventListener("click", (event) => {
+    const retry = event.target.closest("[data-audio-retry]");
+    if (retry) { void api.refresh(); return; }
     const filterTab = event.target.closest("[data-audio-filter]");
     if (filterTab) {
       view.filter = filterTab.dataset.audioFilter || "";
@@ -546,43 +587,26 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
       const first = await fetchTracks({ page: 1, limit: PAGE_LIMIT }).catch(() => null);
       if (!first) { throw new Error("Audio library could not be loaded right now."); }
       const envelope = parseTracksEnvelope(first);
-      view.tracks = envelope.tracks;
-      view.total = envelope.total;
-      view.loaded = envelope.tracks.length;
-      view.loading = false;
+      view.loading = true;
       render();
-      const totalPages = Math.max(1, Math.ceil(envelope.total / PAGE_LIMIT));
-      if (totalPages > 1) {
-        const pages = [];
-        for (let page = 2; page <= totalPages; page += 1) pages.push(page);
-        let index = 0;
-        async function worker() {
-          while (index < pages.length) {
-            const page = pages[index];
-            index += 1;
-            // A single failed page used to break here, silently dropping every later page.
-            // Retry up to 3 times instead of breaking.
-            let ok = false;
-            for (let attempt = 1; attempt <= 3 && !ok; attempt += 1) {
-              try {
-                const body = parseTracksEnvelope(await fetchTracks({ page, limit: PAGE_LIMIT }));
-                view.tracks = view.tracks.concat(body.tracks);
-                view.loaded = view.tracks.length;
-                render();
-                ok = true;
-              } catch (error) {
-                if (error && error.status === 429) {
-                  await sleep(error.retryAfterMs || 30000);
-                  continue;
-                }
-                if (attempt < 3) await sleep(1200 * attempt);
-                else console.warn("[seraph] track page " + page + " failed after 3 attempts", error && error.message);
-              }
-            }
-            if (index < pages.length) await sleep(BACKGROUND_TICK_MS);
-          }
-        }
-        await Promise.all(Array.from({ length: Math.min(BACKGROUND_PAGES_PER_TICK, pages.length) }, () => worker()));
+      const result = await fetchAllPages({
+        fetchPage: (opts) => fetchTracks(opts),
+        total: envelope.total,
+        onPage: (pageTracks) => {
+          view.tracks = view.tracks.concat(pageTracks);
+          view.loaded = view.tracks.length;
+          view.loading = true;
+          render();
+        },
+        onPageError: () => {}
+      });
+      view.tracks = result.tracks;
+      view.loaded = result.tracks.length;
+      view.total = result.total;
+      view.failedPages = result.failedPages;
+      view.loading = false;
+      if (result.failedPages.length || result.fatal) {
+        view.error = "Some Seraph tracks could not be loaded. Please try again.";
       }
       saveCatalogSnapshot();
       render();
@@ -593,6 +617,33 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
         render();
       }
     }
+  } else {
+    // A snapshot may be a stale prefix (e.g. 50 tracks). Revalidate to the
+    // full catalog in the background; refresh replaces the list outright.
+    void (async () => {
+      try {
+        const first = await fetchTracks({ page: 1, limit: PAGE_LIMIT }).catch(() => null);
+        if (!first) return;
+        const envelope = parseTracksEnvelope(first);
+        const result = await fetchAllPages({
+          fetchPage: (opts) => fetchTracks(opts),
+          total: envelope.total,
+          onPage: () => {},
+          onPageError: () => {}
+        });
+        view.tracks = result.tracks;
+        view.loaded = result.tracks.length;
+        view.total = result.total;
+        view.failedPages = result.failedPages;
+        if (result.failedPages.length || result.fatal) {
+          view.error = "Some Seraph tracks could not be loaded. Please try again.";
+        } else {
+          view.error = "";
+        }
+        saveCatalogSnapshot();
+        render();
+      } catch (_) { /* keep showing the snapshot */ }
+    })();
   }
 
   let refreshTimer = null;
@@ -604,24 +655,38 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
     }, LOCAL_FRESH_MS);
   }
   api.refresh = async function () {
+    if (api._refreshing) return;
+    api._refreshing = true;
     try {
       const first = await fetchTracks({ page: 1, limit: PAGE_LIMIT }).catch(() => null);
       if (!first) return;
       const envelope = parseTracksEnvelope(first);
-      const totalPages = Math.max(1, Math.ceil((envelope.total || envelope.tracks.length) / PAGE_LIMIT));
-      const bySlug = new Map(view.tracks.map((t) => [t.slug, t]));
-      for (const t of envelope.tracks) if (!bySlug.has(t.slug)) view.tracks.push(t);
-      for (let page = 2; page <= totalPages; page += 1) {
-        const body = parseTracksEnvelope(await fetchTracks({ page, limit: PAGE_LIMIT }).catch(function () { return null; }));
-        if (!body || !body.tracks.length) break;
-        for (const t of body.tracks) if (!bySlug.has(t.slug)) { bySlug.set(t.slug, t); view.tracks.push(t); }
-        await sleep(BACKGROUND_TICK_MS);
+      // Replace the whole catalog with a fresh full-catalog load. The old
+      // bySlug merge deduped records and broke on the first empty page,
+      // so the list could never reach the API total.
+      const result = await fetchAllPages({
+        fetchPage: (opts) => fetchTracks(opts),
+        total: envelope.total,
+        onPage: (pageTracks) => {
+          view.tracks = view.tracks.concat(pageTracks);
+          view.loaded = view.tracks.length;
+          render();
+        },
+        onPageError: () => {}
+      });
+      view.tracks = result.tracks;
+      view.loaded = result.tracks.length;
+      view.total = result.total;
+      view.failedPages = result.failedPages;
+      if (result.failedPages.length || result.fatal) {
+        view.error = "Some Seraph tracks could not be loaded. Please try again.";
+      } else {
+        view.error = "";
       }
-      view.total = envelope.total;
-      view.loaded = view.tracks.length;
       saveCatalogSnapshot();
       render();
     } catch (_) { /* keep showing what we already have */ }
+    finally { api._refreshing = false; }
   };
   scheduleRefresh();
   return api;
