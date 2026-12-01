@@ -112,7 +112,10 @@ body.audio-standalone {
 .audio-cat-tab:hover { border-color: var(--audio-orange); color: var(--audio-orange); }
 .audio-cat-tab.is-active { border-color: var(--audio-orange); background: var(--audio-orange); color: #111; }
 
-.audio-track-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 20px; }
+/* 2 cards on phone, 3 on tablet, 5 on desktop (requested layout) */
+.audio-track-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 641px) { .audio-track-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; } }
+@media (min-width: 1024px) { .audio-track-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; } }
 .audio-track-card {
   min-width: 0;
   overflow: hidden;

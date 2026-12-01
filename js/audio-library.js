@@ -16,8 +16,12 @@ const API_BASE = "https://www.seraphmedia.com.ng/api/v1";
 const PAGE_LIMIT = 50;
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6h hard expiry, matches API s-maxage window
 const LOCAL_FRESH_MS = 1000 * 60 * 5; // local snapshot <5m old is served instantly, then revalidated
-const BACKGROUND_PAGES_PER_TICK = 3; // ~180ms pacing, stays well under rate limit
-const BACKGROUND_TICK_MS = 180;
+// The API allows roughly 60 requests per minute per visitor. Three workers at
+// 180ms pacing was ~16 requests/sec (~1000/min), so the tail of the catalog got
+// 429s and pages were dropped while the user only ever saw page 1. Pace at one
+// page per ~1.1s: 78 pages fill in under 90 seconds, inside the documented limit.
+const BACKGROUND_PAGES_PER_TICK = 1;
+const BACKGROUND_TICK_MS = 1100;
 const cache = new Map();
 const inFlight = new Map();
 const etagCache = new Map();
@@ -155,6 +159,31 @@ export async function fetchAllPages({ fetchPage, total, onPage, onPageError, con
     }
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, pending.length)) }, () => worker()));
+
+  // Second pass: pages that still failed (usually rate limited) get one more
+  // slow attempt so the displayed catalog reaches the API total instead of
+  // quietly stopping short.
+  if (!fatal && failedPages.length) {
+    const retry = failedPages.splice(0, failedPages.length);
+    for (const failure of retry) {
+      const page = failure.page;
+      try {
+        await sleep(Math.max(tickMs, 1100));
+        const envelope = parseTracksEnvelope(await fetchPage({ page, limit: PAGE_LIMIT }));
+        if (envelope.tracks.length) {
+          tracks.push(...envelope.tracks);
+          if (onPage) onPage(envelope.tracks.slice(), tracks.length, Number(total) || tracks.length);
+        } else {
+          failedPages.push(failure);
+        }
+      } catch (error) {
+        failedPages.push(failure);
+      }
+    }
+    if (failedPages.length && onPageError) {
+      for (const failure of failedPages) onPageError({ page: failure.page, error: failure.error, fatal: false });
+    }
+  }
   return { tracks, failedPages, fatal, total: Number(total) || tracks.length, pagesFetched: totalPages - failedPages.length };
 }
 
