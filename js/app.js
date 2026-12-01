@@ -46,7 +46,7 @@ import {
   toggleAudioPlayback
 } from "./live-audio-player.js";
 import { renderLiveAudioListener, renderLiveAudioPage, updateLiveAudioListener } from "./live-audio-views.js";
-import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, getSeraphPlayTrack } from "./audio-library.js";
+import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, getSeraphPlayTrack, fetchTrack } from "./audio-library.js";
 import { fetchLibraryBooks, fetchBookPages, fetchPageSocial, likeBookPage, commentOnBookPage } from "./library-data.js";
 
 const splashStartedAt = Date.now();
@@ -67,8 +67,38 @@ const updateStatus = document.getElementById("update-status");
 const updateInstallButton = document.getElementById("update-install");
 let seraphEmbeddedController = null;
 let seraphPlayerSlug = "";
+// Play must work even when the tapped track is beyond the pages already
+// streamed into the embedded catalog. Resolve it by slug and cache it so the
+// player page never sits on "not in the loaded catalog yet".
+const seraphPlayerTrackCache = new Map();
+const seraphPlayerPending = new Set();
+function loadSeraphPlayerTrack(slug) {
+  if (!slug || seraphPlayerTrackCache.has(slug) || seraphPlayerPending.has(slug)) return;
+  seraphPlayerPending.add(slug);
+  Promise.resolve()
+    .then(() => fetchTrack(slug))
+    .then((track) => {
+      if (track && track.slug) seraphPlayerTrackCache.set(String(track.slug), track);
+    })
+    .catch(() => {})
+    .finally(() => {
+      seraphPlayerPending.delete(slug);
+      if (state.selectedSeraphTrackSlug === slug && state.view === "listen") render();
+    });
+}
+function lookupSeraphPlayerTrack(slug) {
+  if (seraphPlayerTrackCache.has(slug)) return seraphPlayerTrackCache.get(slug);
+  try {
+    if (seraphEmbeddedController && seraphEmbeddedController.getTrack) {
+      const found = seraphEmbeddedController.getTrack(slug);
+      if (found) { seraphPlayerTrackCache.set(slug, found); return found; }
+    }
+  } catch (_) {}
+  loadSeraphPlayerTrack(slug);
+  return null;
+}
 let seraphEmbeddedRoot = null;
-const state = { hymns: [], publicContent: null, selectedSeraphTrackSlug: "", programmeInteractions: {}, programmeInteractionsAvailable: null, programmeVotesAvailable: null, programmeVotePending: {}, programmeDescriptionsExpanded: {}, programmeSelectedId: null, programmeCategoryFilter: "", serviceSelectedId: null, serviceAimId: null, liveAudioData: emptyLiveAudioData(), savedLiveAudioPrograms: getSavedLiveAudioPrograms(), savingLiveAudioIds: new Set(), liveAudioPlaybackUrl: "", liveAudioOfflinePlayback: false, liveAudioOpenToken: 0, liveAudioLoading: false, liveAudioError: "", liveAudioJoinError: null, liveAudioQuery: "", liveAudioCategory: "", liveAudioProgramme: "", selectedLiveAudioProgramId: null, liveAudioStartedAt: null, liveAudioTimer: null, liveAudioPollTimer: null, liveAudioSegmentPollTimer: null, liveAudioSegmentRequest: false, liveAudioSegmentRequestToken: 0, liveAudioRequestToken: 0, liveAudioConnectToken: 0, liveAudioListener: null, liveAudioConnecting: false, liveAudioConnectionStatus: "", liveAudioStatusCode: "", liveAudioBroadcastOffline: false, liveAudioHasConnected: false, liveAudioCountRecorded: false, liveAudioEnding: false, liveAudioEndingTimer: null, liveAudioBurstSub: null, liveAudioBurstProgramId: "", liveAudioListenEventId: "", view: "home", readerReturnView: "home",    libraryBooks: [], libraryLoaded: false, bookDisclaimerVisible: false, bookDisclaimerTimer: null, bookId: null,bookPages: [], bookPagesLoaded: false, bookPageIndex: 0, bookPageSocial: null, bookPageLikedMap: {}, selectedNumber: null, query: "", category: "", searchOpen: false, settings: getSettings(), toastTimer: null };
+const state = { hymns: [], publicContent: null, selectedSeraphTrackSlug: "", programmeInteractions: {}, programmeInteractionsAvailable: null, programmeVotesAvailable: null, programmeVotePending: {}, programmeDescriptionsExpanded: {}, programmeSelectedId: null, programmeCategoryFilter: "", serviceSelectedId: null, serviceAimId: null, liveAudioData: emptyLiveAudioData(), savedLiveAudioPrograms: getSavedLiveAudioPrograms(), savingLiveAudioIds: new Set(), liveAudioPlaybackUrl: "", liveAudioOfflinePlayback: false, liveAudioOpenToken: 0, liveAudioLoading: false, liveAudioError: "", liveAudioJoinError: null, liveAudioQuery: "", liveAudioCategory: "", liveAudioProgramme: "", selectedLiveAudioProgramId: null, liveAudioStartedAt: null, liveAudioTimer: null, liveAudioPollTimer: null, liveAudioSegmentPollTimer: null, liveAudioSegmentRequest: false, liveAudioSegmentRequestToken: 0, liveAudioRequestToken: 0, liveAudioConnectToken: 0, liveAudioListener: null, liveAudioConnecting: false, liveAudioConnectionStatus: "", liveAudioStatusCode: "", liveAudioBroadcastOffline: false, liveAudioHasConnected: false, liveAudioCountRecorded: false, liveAudioEnding: false, liveAudioEndingTimer: null, liveAudioConnectWatchdog: null, liveAudioBurstSub: null, liveAudioBurstProgramId: "", liveAudioListenEventId: "", view: "home", readerReturnView: "home",    libraryBooks: [], libraryLoaded: false, bookDisclaimerVisible: false, bookDisclaimerTimer: null, bookId: null,bookPages: [], bookPagesLoaded: false, bookPageIndex: 0, bookPageSocial: null, bookPageLikedMap: {}, selectedNumber: null, query: "", category: "", searchOpen: false, settings: getSettings(), toastTimer: null };
 
 try { state.query = localStorage.getItem("lightbearer-search") || ""; state.searchOpen = Boolean(state.query); } catch (error) {}
 
@@ -951,11 +981,11 @@ function render() {
     let track = null, loaded = 0, total = 0;
     try {
       if (seraphEmbeddedController) {
-        track = seraphEmbeddedController.getTrack ? seraphEmbeddedController.getTrack(slug) : null;
         loaded = seraphEmbeddedController.loaded || 0;
         total = seraphEmbeddedController.total || 0;
       }
     } catch (_) {}
+    track = lookupSeraphPlayerTrack(slug);
     main.innerHTML = renderSeraphPlayerPage({ track, trackSlug: slug, loaded, total });
     document.body.classList.add("audio-seraph-page-mode");
     renderNav();
@@ -1467,10 +1497,12 @@ function updateLiveAudioConnectionStatus(connectToken, status) {
   if (statusNode) statusNode.textContent = state.liveAudioConnectionStatus;
 
   if (status === "live") {
+    clearLiveAudioConnectWatchdog();
     if (!state.liveAudioStartedAt) beginLiveAudioTimer();
     state.liveAudioHasConnected = true;
     if (state.liveAudioListener) void recordCurrentLiveAudioListen(state.selectedLiveAudioProgramId, connectToken);
   } else if (status === "ended") {
+    clearLiveAudioConnectWatchdog();
     state.liveAudioConnectToken += 1;
     const listener = state.liveAudioListener;
     state.liveAudioListener = null;
@@ -1496,6 +1528,30 @@ function updateLiveAudioConnectionStatus(connectToken, status) {
     }
   }
   if (state.view === "listen") render();
+}
+
+// A connect attempt that never reaches "live" (blocked ICE, silent network
+// drop, dead session) used to leave the player saying "loading" forever with
+// no error. Fail it visibly so the listener always gets a status and a retry.
+const LIVE_AUDIO_CONNECT_TIMEOUT_MS = 25000;
+function ensureLiveAudioConnectWatchdog(connectToken) {
+  clearLiveAudioConnectWatchdog();
+  state.liveAudioConnectWatchdog = setTimeout(() => {
+    state.liveAudioConnectWatchdog = null;
+    if (connectToken !== state.liveAudioConnectToken) return;
+    if (!state.liveAudioConnecting) return;
+    const stalled = state.liveAudioListener;
+    state.liveAudioListener = null;
+    state.liveAudioConnecting = false;
+    state.liveAudioStatusCode = "failed";
+    state.liveAudioJoinError = publicLiveAudioJoinError(new Error("The live stream did not start in time."), getLiveAudioNetworkInfo());
+    state.liveAudioConnectionStatus = state.liveAudioJoinError.message;
+    if (stalled) stalled.stop().catch(() => {});
+    if (state.view === "listen") render();
+  }, LIVE_AUDIO_CONNECT_TIMEOUT_MS);
+}
+function clearLiveAudioConnectWatchdog() {
+  if (state.liveAudioConnectWatchdog) { clearTimeout(state.liveAudioConnectWatchdog); state.liveAudioConnectWatchdog = null; }
 }
 
 async function connectLiveAudioProgram(programId) {
@@ -1533,6 +1589,7 @@ async function connectLiveAudioProgram(programId) {
   }
   const connectToken = ++state.liveAudioConnectToken;
   state.liveAudioBroadcastOffline = false;
+  clearLiveAudioConnectWatchdog();
   state.liveAudioConnecting = true;
   state.liveAudioJoinError = null;
   state.liveAudioConnectionStatus = publicLiveAudioConnectionMessage("connecting");
@@ -1540,6 +1597,7 @@ async function connectLiveAudioProgram(programId) {
   state.liveAudioCountRecorded = false;
   state.liveAudioListenEventId = createLiveAudioId();
   render();
+  ensureLiveAudioConnectWatchdog(connectToken);
   const activeAudioElement = audioElement || main.querySelector("[data-live-audio-player]");
   if (!activeAudioElement) {
     state.liveAudioConnecting = false;
