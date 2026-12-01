@@ -34,31 +34,49 @@ async function buildUpdateFromLatestRedirect(currentVersion, apkAsset) {
   };
 }
 
+async function fetchReleaseFromApi(currentVersion, apkAsset) {
+  // Primary source. api.github.com sends CORS headers, so it works from the
+  // Capacitor origin (https://localhost). The old order called the
+  // github.com/releases/latest HTML page first, which throws from that origin
+  // and silently aborted the check before this fallback ever ran.
+  try {
+    const response = await fetch(ANDROID_RELEASES_API, {
+      headers: { Accept: "application/vnd.github+json" },
+      cache: "no-store"
+    });
+    if (!response || !response.ok) return { update: null, status: response ? response.status : 0 };
+    const payload = await response.json();
+    const singleRelease = payload && !Array.isArray(payload) && payload.tag_name ? payload : null;
+    const update = singleRelease
+      ? getAndroidApkRelease(singleRelease, currentVersion, apkAsset)
+      : getAndroidApkRelease(payload, currentVersion, apkAsset);
+    return { update: update && update.apkUrl ? update : null, status: 200 };
+  } catch (error) {
+    // Network failure, CORS block or offline: fall through to the redirect check.
+    return { update: null, status: 0 };
+  }
+}
+
 async function checkAndroidRelease() {
   if (!navigator.onLine) return;
   try {
     const appInfo = await App.getInfo();
     const currentVersion = appInfo.version || APP_VERSION;
     const apkAsset = currentApkAsset();
-    let update = await buildUpdateFromLatestRedirect(currentVersion, apkAsset);
+    const fromApi = await fetchReleaseFromApi(currentVersion, apkAsset);
+    let update = fromApi.update;
     if (!update) {
-      const response = await fetch(ANDROID_RELEASES_API, {
-        headers: { Accept: "application/vnd.github+json" },
-        cache: "no-store"
-      });
-      if (!response.ok) {
-        if (response.status === 403 || response.status === 429) {
-          window.setTimeout(checkAndroidRelease, 45 * 1000);
-        }
-        return;
-      }
-      const payload = await response.json();
-      const singleRelease = payload && !Array.isArray(payload) && payload.tag_name ? payload : null;
-      update = singleRelease
-        ? getAndroidApkRelease(singleRelease, currentVersion, apkAsset)
-        : getAndroidApkRelease(payload, currentVersion, apkAsset);
+      // Secondary: the release page redirect. Wrapped so a failure here can
+      // never leave the updater stuck, and never hides an API result.
+      update = await buildUpdateFromLatestRedirect(currentVersion, apkAsset).catch(function () { return null; });
     }
-    if (!update || !update.apkUrl) return;
+    if (!update || !update.apkUrl) {
+      // Back off politely instead of hammering the API when it rate limits us.
+      if (fromApi.status === 403 || fromApi.status === 429) {
+        window.setTimeout(checkAndroidRelease, 45 * 1000);
+      }
+      return;
+    }
     availableUpdate = update;
     if (onUpdateAvailable) {
       onUpdateAvailable({ kind: "android", version: availableUpdate.version, releaseUrl: availableUpdate.releaseUrl, apkUrl: availableUpdate.apkUrl });

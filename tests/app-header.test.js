@@ -9,11 +9,9 @@ test("main app header keeps the hymnal controls without public duplicate-section
   assert.match(appSource, /class="brand-lockup"/);
   assert.match(appSource, /C&S Bible Church/);
   assert.match(appSource, /data-testid="button-header-search"/);
-  assert.match(appSource, /\["listen-live", "Listing", "radio"\]/);
-  assert.match(appSource, /\["listen-recorded", "Audio Library", "radio"\]/);
+  assert.match(appSource, /\["listen", "Listen", "radio"\]/);
+  assert.match(appSource, /\["audio-library", "Audio Library", "music"\]/);
   assert.match(appSource, /data-testid="nav-' \+ item\[0\] \+ '"/);
-  assert.match(appSource, /data-category="' \+ category \+ '"/);
-  assert.match(appSource, /state\.liveAudioCategory \|\| ""/);
   assert.match(css, /grid-template-columns:\s*repeat\(9, minmax\(0, 1fr\)\)/);
   assert.match(appSource, /data-testid="button-favorite-/);
   const readerSource = appSource.match(/function renderReader\(\) \{([\s\S]*?)\n\}/)?.[1] || "";

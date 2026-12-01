@@ -45,8 +45,8 @@ import {
   toggleAudioMute,
   toggleAudioPlayback
 } from "./live-audio-player.js";
-import { renderLiveAudioListener, renderLiveAudioPage, updateLiveAudioListener } from "./live-audio-views.js";
-import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, getSeraphPlayTrack, fetchTrack, getSharedCatalogTrack, getSharedCatalog } from "./audio-library.js";
+import { renderAudioLibraryPage, renderLiveAudioListener, renderLiveAudioPage, updateLiveAudioListener } from "./live-audio-views.js";
+import { ensureSharedCatalog, initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, getSeraphPlayTrack, fetchTrack, getSharedCatalogTrack, getSharedCatalog } from "./audio-library.js";
 import { fetchLibraryBooks, fetchBookPages, fetchPageSocial, likeBookPage, commentOnBookPage } from "./library-data.js";
 
 const splashStartedAt = Date.now();
@@ -105,7 +105,7 @@ function lookupSeraphPlayerTrack(slug) {
   return null;
 }
 let seraphEmbeddedRoot = null;
-const state = { hymns: [], publicContent: null, selectedSeraphTrackSlug: "", programmeInteractions: {}, programmeInteractionsAvailable: null, programmeVotesAvailable: null, programmeVotePending: {}, programmeDescriptionsExpanded: {}, programmeSelectedId: null, programmeCategoryFilter: "", serviceSelectedId: null, serviceAimId: null, liveAudioData: emptyLiveAudioData(), savedLiveAudioPrograms: getSavedLiveAudioPrograms(), savingLiveAudioIds: new Set(), liveAudioPlaybackUrl: "", liveAudioOfflinePlayback: false, liveAudioOpenToken: 0, liveAudioLoading: false, liveAudioError: "", liveAudioJoinError: null, liveAudioQuery: "", liveAudioCategory: "", liveAudioProgramme: "", selectedLiveAudioProgramId: null, liveAudioStartedAt: null, liveAudioTimer: null, liveAudioPollTimer: null, liveAudioSegmentPollTimer: null, liveAudioSegmentRequest: false, liveAudioSegmentRequestToken: 0, liveAudioRequestToken: 0, liveAudioConnectToken: 0, liveAudioListener: null, liveAudioConnecting: false, liveAudioConnectionStatus: "", liveAudioStatusCode: "", liveAudioBroadcastOffline: false, liveAudioHasConnected: false, liveAudioCountRecorded: false, liveAudioEnding: false, liveAudioEndingTimer: null, liveAudioConnectWatchdog: null, liveAudioBurstSub: null, liveAudioBurstProgramId: "", liveAudioListenEventId: "", view: "home", readerReturnView: "home",    libraryBooks: [], libraryLoaded: false, bookDisclaimerVisible: false, bookDisclaimerTimer: null, bookId: null,bookPages: [], bookPagesLoaded: false, bookPageIndex: 0, bookPageSocial: null, bookPageLikedMap: {}, selectedNumber: null, query: "", category: "", searchOpen: false, settings: getSettings(), toastTimer: null };
+const state = { hymns: [], publicContent: null, selectedSeraphTrackSlug: "", programmeInteractions: {}, programmeInteractionsAvailable: null, programmeVotesAvailable: null, programmeVotePending: {}, programmeDescriptionsExpanded: {}, programmeSelectedId: null, programmeCategoryFilter: "", serviceSelectedId: null, serviceAimId: null, liveAudioData: emptyLiveAudioData(), savedLiveAudioPrograms: getSavedLiveAudioPrograms(), savingLiveAudioIds: new Set(), liveAudioPlaybackUrl: "", liveAudioOfflinePlayback: false, seraphLibraryQuery: "", seraphPlayerReturnView: "listen", liveAudioOpenToken: 0, liveAudioLoading: false, liveAudioError: "", liveAudioJoinError: null, liveAudioQuery: "", liveAudioCategory: "", liveAudioProgramme: "", selectedLiveAudioProgramId: null, liveAudioStartedAt: null, liveAudioTimer: null, liveAudioPollTimer: null, liveAudioSegmentPollTimer: null, liveAudioSegmentRequest: false, liveAudioSegmentRequestToken: 0, liveAudioRequestToken: 0, liveAudioConnectToken: 0, liveAudioListener: null, liveAudioConnecting: false, liveAudioConnectionStatus: "", liveAudioStatusCode: "", liveAudioBroadcastOffline: false, liveAudioHasConnected: false, liveAudioCountRecorded: false, liveAudioEnding: false, liveAudioEndingTimer: null, liveAudioConnectWatchdog: null, liveAudioBurstSub: null, liveAudioBurstProgramId: "", liveAudioListenEventId: "", view: "home", readerReturnView: "home",    libraryBooks: [], libraryLoaded: false, bookDisclaimerVisible: false, bookDisclaimerTimer: null, bookId: null,bookPages: [], bookPagesLoaded: false, bookPageIndex: 0, bookPageSocial: null, bookPageLikedMap: {}, selectedNumber: null, query: "", category: "", searchOpen: false, settings: getSettings(), toastTimer: null };
 
 try { state.query = localStorage.getItem("lightbearer-search") || ""; state.searchOpen = Boolean(state.query); } catch (error) {}
 
@@ -131,7 +131,10 @@ const iconPaths = {
   check: '<path d="m5 12 4 4L19 6"/>',
   arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   radio: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><path d="m7 5 10-3M8 15h8"/><circle cx="8" cy="10" r="1.7"/>',
-  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>'
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 5 9-5"/>',
+  forms: '<path d="M7 3h7l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5"/><path d="M9 12h6M9 16h4"/>',
+  music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'
 };
 
 function icon(name, extraClass) {
@@ -180,25 +183,22 @@ function renderNav() {
   const activeView = state.view === "reader" ? state.readerReturnView : state.view;
   const items = [
     ["home", "Home", "home"],
-    ["forms", "Forms", "layers"],
+    ["forms", "Forms", "forms"],
     ["programs", "Programs", "sparkle"],
     ["services", "Services", "calendar"],
     ["library", "Library", "book"],
     ["recent", "Recent", "history"],
     ["settings", "Settings", "settings"],
-    ["listen-live", "Listing", "radio"],
-    ["listen-recorded", "Audio Library", "radio"]
+    ["listen", "Listen", "radio"],
+    ["audio-library", "Audio Library", "music"]
   ];
   nav.innerHTML = items.map(function (item) {
     if (item[0] === "forms") return '<a class="nav-item" href="./forms.html" data-testid="nav-forms">' + icon(item[2]) + '<span>Forms</span></a>';
-    const isLiveAudio = item[0] === "listen-live" || item[0] === "listen-recorded";
-    const category = item[0] === "listen-live" ? "__live__" : "";
-    const selected = isLiveAudio && state.view === "listen" && (state.liveAudioCategory || "") === category;
-    const view = isLiveAudio ? "listen" : item[0];
-    if (isLiveAudio) {
-      return '<button class="nav-item" type="button" data-action="navigate" data-view="listen" data-category="' + category + '" aria-current="' + (selected ? "page" : "false") + '" data-testid="nav-' + item[0] + '">' + icon(item[2]) + '<span>' + item[1] + '</span></button>';
-    }
-    return '<button class="nav-item" type="button" data-action="navigate" data-view="' + view + '" aria-current="' + (activeView === view ? "page" : "false") + '" data-testid="nav-' + item[0] + '">' + icon(item[2]) + '<span>' + item[1] + '</span></button>';
+    // "Listen" is the church's own live and recorded audio. "Audio Library"
+    // is Seraph Media's catalog only. Two separate pages, two separate icons.
+    const view = item[0];
+    const selected = activeView === view;
+    return '<button class="nav-item" type="button" data-action="navigate" data-view="' + view + '" aria-current="' + (selected ? "page" : "false") + '" data-testid="nav-' + item[0] + '">' + icon(item[2]) + '<span>' + item[1] + '</span></button>';
   }).join("");
 }
 
@@ -982,7 +982,7 @@ function aboutBody() {
 }
 
 function render() {
-  if (state.view === "listen" && state.selectedSeraphTrackSlug && !state.selectedLiveAudioProgramId) {
+  if ((state.view === "listen" || state.view === "audio-library") && state.selectedSeraphTrackSlug && !state.selectedLiveAudioProgramId) {
     const slug = state.selectedSeraphTrackSlug;
     const root = document.getElementById("audio-library-root");
     let track = null, loaded = 0, total = 0;
@@ -993,7 +993,7 @@ function render() {
       }
     } catch (_) {}
     track = lookupSeraphPlayerTrack(slug);
-    main.innerHTML = renderSeraphPlayerPage({ track, trackSlug: slug, loaded, total });
+    main.innerHTML = renderSeraphPlayerPage({ track, trackSlug: slug, loaded, total, backLabel: state.seraphPlayerReturnView === "audio-library" ? "Back to Audio Library" : "Back to Listen" });
     document.body.classList.add("audio-seraph-page-mode");
     renderNav();
     document.title = "Player \u00b7 C&S Bible Church Hymnal";
@@ -1075,6 +1075,7 @@ function render() {
       );
     main.innerHTML = listenPage;
   }
+  else if (state.view === "audio-library") main.innerHTML = renderAudioLibraryPage(state.seraphLibraryQuery || "");
   else if (state.view === "programs") main.innerHTML = renderPublicProgramsPage();
   else if (state.view === "services") main.innerHTML = renderPublicServicePlansPage();
   else if (state.view === "library") main.innerHTML = renderLibraryPage();
@@ -1103,11 +1104,18 @@ function render() {
   // Seraph tracks live inside the listen page's own list, right after the
   // church recordings, and share its search box. One line per render: keep
   // the controller on the current root so the shared search filters them.
-  if (state.view === "listen" && !state.selectedLiveAudioProgramId) {
+  if ((state.view === "listen" && !state.selectedLiveAudioProgramId) || state.view === "audio-library") {
     const seraphRoot = document.getElementById("audio-library-root");
     if (seraphRoot) {
-      const query = String(state.liveAudioQuery || "");
-      if (seraphRoot.dataset.mounted === "true" && seraphEmbeddedController && seraphEmbeddedRoot === seraphRoot) {
+      const query = String(state.view === "audio-library" ? (state.seraphLibraryQuery || "") : (state.liveAudioQuery || ""));
+      if (seraphEmbeddedController && seraphEmbeddedRoot !== seraphRoot && typeof seraphEmbeddedController.attach === "function") {
+        // New root after a re-render: move the existing controller onto it. No
+        // second init, no second store sweep, no second timer.
+        seraphEmbeddedRoot = seraphRoot;
+        seraphEmbeddedController.attach(seraphRoot, query);
+        var movedFilter = String(seraphRoot.dataset.seraphFilter || "");
+        if (movedFilter) seraphEmbeddedController.setFilter(movedFilter);
+      } else if (seraphRoot.dataset.mounted === "true" && seraphEmbeddedController && seraphEmbeddedRoot === seraphRoot) {
         // Preserve any tapped filter across re-renders: the embedded list is
         // re-rendered on every state change, so seed the query sync from the
         // root's current filter and never clobber an expanded embed player.
@@ -1126,13 +1134,14 @@ function render() {
           setQuery: function (q) { controllerPromise.then(function (api) { if (api && api.setQuery) api.setQuery(q); }); },
           setFilter: function (f) { controllerPromise.then(function (api) { if (api && api.setFilter) api.setFilter(f); }); },
           refresh: function () { controllerPromise.then(function (api) { if (api && api.refresh) api.refresh(); }); },
+          attach: function (nextRoot, nextQuery) { controllerPromise.then(function (api) { if (api && api.attach) api.attach(nextRoot, nextQuery); }); },
           getTrack: function (slug) { try { return getSharedCatalogTrack(slug); } catch (_) { return null; } }
         };
       }
     }
   }
   renderNav();
-  document.title = state.view === "reader" ? "Hymn " + String(state.selectedNumber).padStart(2, "0") + " · C&S Bible Church Hymnal" : state.view === "listen" ? "Listen · C&S Bible Church Hymnal" : "C&S Bible Church Hymnal";
+  document.title = state.view === "reader" ? "Hymn " + String(state.selectedNumber).padStart(2, "0") + " · C&S Bible Church Hymnal" : state.view === "listen" ? "Listen · C&S Bible Church Hymnal" : state.view === "audio-library" ? "Audio Library · C&S Bible Church Hymnal" : "C&S Bible Church Hymnal";
 }
 
 function setSettings(changes, persist = true) {
@@ -1189,7 +1198,7 @@ function openHymn(number) {
 }
 
 function navigate(view, category) {
-  if (!["home", "listen", "programs", "services", "recent", "settings", "library", "book"].includes(view)) return;
+  if (!["home", "listen", "audio-library", "programs", "services", "recent", "settings", "library", "book"].includes(view)) return;
   if (state.view === "listen" && (view !== "listen" || state.selectedLiveAudioProgramId)) {
     state.liveAudioOpenToken += 1;
     main.querySelectorAll("[data-audio-player]").forEach(stopAudioPlayer);
@@ -1928,8 +1937,9 @@ window.addEventListener("online", function () {
 try {
   const _openSeraphPlayer = (slug) => {
     if (!slug) return;
+    state.seraphPlayerReturnView = state.view === "audio-library" ? "audio-library" : "listen";
     seraphPlayerSlug = String(slug);
-    state.view = "listen";
+    state.view = state.seraphPlayerReturnView;
     state.selectedSeraphTrackSlug = String(slug);
     render();
     window.scrollTo(0, 0);
@@ -1950,7 +1960,12 @@ document.addEventListener("click", function (event) {
   else if (action === "install-update") installAvailableUpdate();
   else if (action === "save-settings") saveCurrentSettings();
   else if (action === "navigate") navigate(target.dataset.view, target.dataset.category);
-  else if (action === "back-to-live-audio") navigate("listen", state.liveAudioCategory);
+  else if (action === "back-to-live-audio") {
+    state.selectedSeraphTrackSlug = "";
+    seraphPlayerSlug = "";
+    const backTo = state.seraphPlayerReturnView === "audio-library" ? "audio-library" : "listen";
+    navigate(backTo, backTo === "listen" ? state.liveAudioCategory : "");
+  }
   else if (action === "open-book") openBook(target.dataset.book);
   else if (action === "book-back") navigate("library");
   else if (action === "book-prev") turnBookPage(-1);
@@ -2071,6 +2086,11 @@ document.addEventListener("input", function (event) {
     }
   } else if (event.target.matches("[data-audio-volume]")) {
     setAudioPlayerVolume(main.querySelector('[data-audio-player="' + event.target.dataset.audioVolume + '"]'), event.target.value);
+  } else if (event.target.matches("[data-seraph-library-input]")) {
+    // Audio Library has its own search. Only the Seraph grid re-renders, so the
+    // field keeps focus while 3,876 cards filter down.
+    state.seraphLibraryQuery = event.target.value;
+    try { if (seraphEmbeddedController) seraphEmbeddedController.setQuery(event.target.value); } catch (_) {}
   } else if (event.target.matches("[data-live-audio-search]")) {
     state.liveAudioQuery = event.target.value;
     // one search for the whole list: also narrow the Seraph tracks below the
@@ -2185,3 +2205,12 @@ async function boot() {
 }
 
 boot();
+
+// Prefetch the Seraph catalog once the app has settled, so opening the Audio
+// Library paints from memory instead of waiting on 78 API pages. Respects the
+// API's own pacing (it goes through the same shared, throttled loader).
+if (typeof window !== "undefined") {
+  window.setTimeout(function () {
+    try { void ensureSharedCatalog(); } catch (_) {}
+  }, 1500);
+}

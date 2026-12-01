@@ -1,26 +1,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderAudioLibrarySection, renderEmbeddedTracks, renderTrackRow, trackMatchesQuery, trackMatchesFilter, renderEmbeddedFilterTabs, cleanTracks, renderSeraphPlayerPage } from "../js/audio-library.js";
-import { renderLiveAudioPage } from "../js/live-audio-views.js";
+import { renderAudioLibraryPage, renderLiveAudioPage } from "../js/live-audio-views.js";
 
 const church = { id: "p1", status: "published", title: "Sunday Service", speaker: "Pastor A", onAir: false, liveSessionId: "", category: "Sunday Service", recordingUrl: "https://example.invalid/r.mp3", date: "2026-01-01" };
 const data = { programs: [church], savedPrograms: [], comments: [], error: "", loading: false };
 
-test("listen page is one unified list: church rows first, seraph mount right after", () => {
+test("listen page shows church audio only; seraph lives on its own Audio Library page", () => {
   const html = renderLiveAudioPage(data, "", "");
-  const churchIdx = html.indexOf('data-testid="audio-program-p1"');
-  const seraphIdx = html.indexOf('id="audio-library-root"');
-  assert.ok(churchIdx >= 0 && seraphIdx > churchIdx, "seraph mount follows church recordings");
-  assert.match(html, /data-seraph-query=""/);
-  // no second seraph nav, hero or second search on the church page (tabs are filled inside the mount by JS)
-  assert.doesNotMatch(html, /seraph-audio-library|data-audio-category|id="audio-search"/);
-  assert.equal((html.match(/<h2 id="audio-library-heading">/g) || []).length, 1);
-  // the one search is the church search and the programme dropdown is in the same row
+  assert.ok(html.indexOf('data-testid="audio-program-p1"') >= 0, "church recording is on the Listen page");
+  assert.doesNotMatch(html, /id="audio-library-root"/, "no seraph mount on the Listen page");
+  // The page identifies itself as Listen, and the app's own bottom nav (not an
+  // in-page duplicate nav) is what carries the Listen / Audio Library split.
+  assert.match(html, /<small>Listen<\/small>/);
+  assert.doesNotMatch(html, /audio-library-bottom-nav/, "no duplicate in-page nav on Listen");
   assert.match(html, /id="live-audio-search"/);
   assert.match(html, /id="live-audio-programme"/);
+  const library = renderAudioLibraryPage("");
+  assert.match(library, /data-testid="page-audio-library"/);
+  assert.match(library, /id="audio-library-root" class="[^"]*" data-seraph-slot="grid"/);
+  assert.match(library, /Audio courtesy of Seraph Media/);
+  assert.doesNotMatch(library, /audio-program-p1/);
 });
 
-test("live and saved filter views keep seraph out of the list", () => {
+test("live and saved filter views never mount seraph", () => {
   assert.doesNotMatch(renderLiveAudioPage(data, "", "__live__"), /id="audio-library-root"/);
   assert.doesNotMatch(renderLiveAudioPage(data, "", "__saved__"), /id="audio-library-root"/);
 });

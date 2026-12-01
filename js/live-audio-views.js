@@ -205,7 +205,9 @@ export function renderLiveAudioPage(data, query, category, programmeFilter) {
   // One list, church recordings first. In the default view the Seraph tracks
   // continue directly after the church rows in the same list, below the same
   // single search. Programme dropdown only narrows church recordings.
-  const showSeraphInList = !isLiveFilter && !isSavedFilter;
+  // Listen is the church's own audio only (live + recorded). Seraph Media
+  // tracks live on their own Audio Library page.
+  const showSeraphInList = false;
   const rowPrograms = formalPrograms;
   const liveRows = isLiveFilter ? formalPrograms.filter(function (program) { return program.onAir && program.liveSessionId; }) : [];
   const upcomingRows = isLiveFilter ? formalPrograms.filter(isUpcoming) : [];
@@ -226,7 +228,7 @@ export function renderLiveAudioPage(data, query, category, programmeFilter) {
     : "";
   return '<section class="page live-audio-page audio-library-page">' + libraryLoadingOverlay +
     '<header class="audio-library-header"><div class="audio-library-header-inner">' +
-    '<button class="audio-library-brand" type="button" data-action="navigate" data-view="home" aria-label="Go to Home"><img src="./assets/church-logo-placeholder.png" alt="" width="48" height="48"><span><strong>C&S Bible Church</strong><small>Audio Stream</small></span></button>' +
+    '<button class="audio-library-brand" type="button" data-action="navigate" data-view="home" aria-label="Go to Home"><img src="./assets/church-logo-placeholder.png" alt="" width="48" height="48"><span><strong>C&S Bible Church</strong><small>Listen</small></span></button>' +
     '<div class="audio-library-header-actions"><a class="audio-library-header-icon" href="#live-audio-search" aria-label="Jump to programme search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg></a>' +
     '<button class="audio-library-header-icon" type="button" data-action="navigate" data-view="programs" aria-label="Upcoming programmes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button>' +
     '<button class="audio-library-avatar" type="button" data-action="navigate" data-view="settings" aria-label="Open profile and settings">C</button></div></div></header>' +
@@ -240,21 +242,14 @@ export function renderLiveAudioPage(data, query, category, programmeFilter) {
     '<div class="audio-library-search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg><label class="sr-only" for="live-audio-search">Search programmes</label><input class="audio-library-search" id="live-audio-search" type="search" value="' + escapeHtml(query) + '" placeholder="Search audio, ministers…" data-live-audio-search></div>' +
     listContent +
     '</section></div>' +
-    '<nav class="audio-library-bottom-nav" aria-label="Church audio navigation">' +
-    '<button class="audio-library-nav-button" type="button" data-action="navigate" data-view="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>' +
-    '<button class="audio-library-nav-button" type="button" data-action="navigate" data-view="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22z"/><path d="M4 5.5v14A2.5 2.5 0 0 1 6.5 17H20"/></svg><span>Library</span></button>' +
-    '<button class="audio-library-nav-button audio-library-nav-live' + (isLiveFilter ? ' is-active' : '') + '" type="button" data-action="navigate" data-view="listen" data-category="__live__"' + (isLiveFilter ? ' aria-current="page"' : '') + '><span class="audio-library-nav-play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg></span><span>Listing</span></button>' +
-    '<button class="audio-library-nav-button audio-library-nav-listen' + (!isLiveFilter ? ' is-active' : '') + '" type="button" data-action="navigate" data-view="listen" data-category=""' + (!isLiveFilter ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 9 6-9 6z"/></svg><span>Audio Library</span></button>' +
-    '<button class="audio-library-nav-button" type="button" data-action="navigate" data-view="programs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Programmes</span></button>' +
-    '<button class="audio-library-nav-button" type="button" data-action="navigate" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></button>' +
-    '</nav></section>';
+    '</section>';
 }
 
 export function renderLiveAudioListener(data, programId, options) {
   const opts = options || {};
   const program = data.programs.find(function (item) { return item.id === programId && item.status === "published"; });
   const header = '<header class="audio-listener-header"><button class="audio-listener-back" type="button" data-action="back-to-live-audio" aria-label="Back to programme library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' +
-    '<span class="audio-listener-now" aria-hidden="true">NOW PLAYING</span><div class="audio-listener-brand"><img src="./assets/church-logo-placeholder.png" alt="" width="42" height="42"><span><strong>C&S Bible Church</strong><small>Audio Stream</small></span></div>' +
+    '<span class="audio-listener-now" aria-hidden="true">NOW PLAYING</span><div class="audio-listener-brand"><img src="./assets/church-logo-placeholder.png" alt="" width="42" height="42"><span><strong>C&S Bible Church</strong><small>Listen</small></span></div>' +
     '<button class="audio-listener-header-profile" type="button" data-action="navigate" data-view="settings" aria-label="Open profile and settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button></header>';
   if (!program) {
     return '<section class="page audio-listener-page">' + header + '<div class="audio-listener-content">' +
@@ -469,4 +464,21 @@ export function updateLiveAudioListener(root, data, programId, options) {
     if (audio.dataset.liveAudioSegments !== serialized) audio.dataset.liveAudioSegments = serialized;
   }
   return true;
+}
+
+// The Audio Library page: Seraph Media's catalog only, nothing from the church.
+export function renderAudioLibraryPage(query) {
+  const escapedQuery = String(query == null ? "" : query).replace(/[&<>"']/g, function (character) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[character];
+  });
+  return '<section class="page audio-library-page" data-testid="page-audio-library">' +
+    '<div class="audio-library-content">' +
+    '<section class="audio-library-section" aria-labelledby="seraph-library-heading">' +
+    '<div class="audio-library-section-heading"><div><p class="audio-library-overline">SERAPH MEDIA</p><h2 id="seraph-library-heading">Audio Library</h2></div></div>' +
+    '<p class="audio-library-attribution">Every hymn recording published by Seraph Media, played through their own embed player. Audio courtesy of Seraph Media.</p>' +
+    '<form class="audio-library-search-form" data-seraph-library-search role="search"><label class="sr-only" for="seraph-library-search">Search Seraph audio</label>' +
+    '<input id="seraph-library-search" name="q" type="search" value="' + escapedQuery + '" placeholder="Search Seraph audio" autocomplete="off" data-seraph-library-input>' +
+    '</form>' +
+    '<div id="audio-library-root" class="audio-library-seraph-slot" data-seraph-slot="grid" data-seraph-query="' + escapedQuery + '" aria-label="Seraph Media audio"></div>' +
+    '</section></div></section>';
 }

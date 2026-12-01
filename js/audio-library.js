@@ -16,12 +16,17 @@ const API_BASE = "https://www.seraphmedia.com.ng/api/v1";
 const PAGE_LIMIT = 50;
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6h hard expiry, matches API s-maxage window
 const LOCAL_FRESH_MS = 1000 * 60 * 5; // local snapshot <5m old is served instantly, then revalidated
-// The API allows roughly 60 requests per minute per visitor. Three workers at
-// 180ms pacing was ~16 requests/sec (~1000/min), so the tail of the catalog got
-// 429s and pages were dropped while the user only ever saw page 1. Pace at one
-// page per ~1.1s: 78 pages fill in under 90 seconds, inside the documented limit.
-const BACKGROUND_PAGES_PER_TICK = 1;
-const BACKGROUND_TICK_MS = 1100;
+// Measured against the live API on 2026-12-01 (scripts/measure-seraph.js):
+// 78 pages at limit=50 returned all 3,876 tracks in 2.8s with 8 pages in flight,
+// p50 223ms, and zero 429/403 responses. The API publishes no RateLimit headers
+// and no written quota, so instead of guessing we run a deliberately gentler
+// shape: 4 pages in flight with a 250ms gap per worker (~16 req/s peak, about
+// half the rate that was measured clean) which fills the catalog in roughly
+// 5-6s. The old 1 page per 1.1s paced 78 pages over ~86s, which is why the
+// library looked like it was loading for a minute or two.
+const BACKGROUND_PAGES_PER_TICK = 4;
+const BACKGROUND_TICK_MS = 250;
+const MAX_BACKGROUND_CONCURRENCY = 6;
 const cache = new Map();
 const inFlight = new Map();
 const etagCache = new Map();
@@ -109,8 +114,11 @@ export function parseTracksEnvelope(body) {
 // or block the rest. fetchPage is injected so the loop is unit-testable;
 // the default uses the real API client. Returns the accumulated records in
 // API order (page 1 first), exactly as the API serves them.
-export async function fetchAllPages({ fetchPage, total, onPage, onPageError, concurrency = BACKGROUND_PAGES_PER_TICK, tickMs = BACKGROUND_TICK_MS } = {}) {
+export async function fetchAllPages({ fetchPage, total, onPage, onPageError, concurrency = BACKGROUND_PAGES_PER_TICK, tickMs = BACKGROUND_TICK_MS, maxConcurrency = MAX_BACKGROUND_CONCURRENCY } = {}) {
   const tracks = [];
+  // Parallel workers finish out of order, so page results are kept per page and
+  // flattened at the end to preserve the API's own ordering.
+  const tracksByPage = new Map();
   const failedPages = [];
   if (!fetchPage) throw new Error("fetchAllPages requires a fetchPage function");
   const totalPages = Math.max(1, Math.ceil((Number(total) || 1) / PAGE_LIMIT));
@@ -131,6 +139,7 @@ export async function fetchAllPages({ fetchPage, total, onPage, onPageError, con
             err.page = page;
             throw err;
           }
+          tracksByPage.set(page, envelope.tracks.slice());
           tracks.push(...envelope.tracks);
           if (onPage) onPage(envelope.tracks.slice(), tracks.length, Number(total) || tracks.length);
           ok = true;
@@ -158,7 +167,8 @@ export async function fetchAllPages({ fetchPage, total, onPage, onPageError, con
       if (index < pending.length) await sleep(tickMs);
     }
   }
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, pending.length)) }, () => worker()));
+  const workerCount = Math.max(1, Math.min(concurrency, maxConcurrency, pending.length));
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
   // Second pass: pages that still failed (usually rate limited) get one more
   // slow attempt so the displayed catalog reaches the API total instead of
@@ -171,6 +181,7 @@ export async function fetchAllPages({ fetchPage, total, onPage, onPageError, con
         await sleep(Math.max(tickMs, 1100));
         const envelope = parseTracksEnvelope(await fetchPage({ page, limit: PAGE_LIMIT }));
         if (envelope.tracks.length) {
+          tracksByPage.set(page, envelope.tracks.slice());
           tracks.push(...envelope.tracks);
           if (onPage) onPage(envelope.tracks.slice(), tracks.length, Number(total) || tracks.length);
         } else {
@@ -184,7 +195,12 @@ export async function fetchAllPages({ fetchPage, total, onPage, onPageError, con
       for (const failure of failedPages) onPageError({ page: failure.page, error: failure.error, fatal: false });
     }
   }
-  return { tracks, failedPages, fatal, total: Number(total) || tracks.length, pagesFetched: totalPages - failedPages.length };
+  const ordered = [];
+  for (let page = 1; page <= totalPages; page += 1) {
+    const pageTracks = tracksByPage.get(page);
+    if (pageTracks) ordered.push(...pageTracks);
+  }
+  return { tracks: ordered.length === tracks.length ? ordered : tracks, failedPages, fatal, total: Number(total) || tracks.length, pagesFetched: totalPages - failedPages.length };
 }
 
 // One line the UI can read to know whether the full catalog is in memory.
@@ -416,7 +432,8 @@ export function getSharedCatalog() {
 export function seraphProgressHtml(loaded = 0, total = 0) {
   const pct = total > 0 ? Math.max(0, Math.min(100, Math.round((loaded / total) * 100))) : 0;
   return '<div class="audio-library-progress" data-seraph-progress role="status" aria-live="polite">' +
-    '<p>Loading the full audio library… <strong>' + Number(loaded || 0).toLocaleString() + '</strong> of ' +
+    '<p><span class="audio-library-spinner" aria-hidden="true"></span> Loading all audio… <strong data-seraph-percent>' + pct + '%</strong></p>' +
+    '<p class="audio-library-progress-count">' + Number(loaded || 0).toLocaleString() + ' of ' +
     (total > 0 ? Number(total).toLocaleString() : "…") + ' tracks</p>' +
     '<div class="audio-library-progress-track" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
     '</div>';
@@ -545,11 +562,12 @@ export function renderAudioLibrary({ categories = [], tracks = [], activeCategor
 }
 
 
-export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 0, total = 0 } = {}) {
+export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 0, total = 0, backLabel = "Back to Listen" } = {}) {
   const t = track && track.slug === trackSlug ? track : null;
+  const back = '<button type="button" class="audio-seraph-back" data-action="back-to-live-audio">' + escapeHtml(backLabel) + '</button>';
   const body = t
     ? '<section class="audio-seraph-page" data-testid="seraph-player-page" data-seraph-slug="' + escapeHtml(t.slug) + '">' +
-      '<p class="audio-seraph-page-kicker"><button type="button" class="audio-seraph-back" data-action="back-to-live-audio">Back to Listen</button></p>' +
+      '<p class="audio-seraph-page-kicker">' + back + '</p>' +
       '<h1 class="audio-seraph-page-title">' + escapeHtml(t.title) + '</h1>' +
       (t.artist ? '<p class="audio-seraph-page-artist">' + escapeHtml(t.artist) + '</p>' : '') +
       '<div class="audio-seraph-player-wrap">' +
@@ -558,7 +576,7 @@ export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 
       (t.url ? '<p class="audio-seraph-page-link">View on <a href="' + escapeHtml(t.url) + '" target="_blank" rel="noopener noreferrer">Seraph Media</a></p>' : '') +
       '</section>'
     : '<section class="audio-seraph-page" data-testid="seraph-player-page" data-seraph-missing="true">' +
-      '<p class="audio-seraph-page-kicker"><button type="button" class="audio-seraph-back" data-action="back-to-live-audio">Back to Listen</button></p>' +
+      '<p class="audio-seraph-page-kicker">' + back + '</p>' +
       (loaded > 0 && total > loaded
         ? '<p class="audio-library-streaming" role="status">Loading the full Seraph catalog (' + loaded + ' of ' + total + ' loaded).</p>'
         : '<p class="audio-library-streaming" role="alert">That track is not in the loaded Seraph catalog yet.</p>') +
@@ -663,7 +681,7 @@ export async function initAudioLibrary(root) {
     });
   }
 
-  root.addEventListener("click", (event) => {
+  const onRootClick = (event) => {
     const tab = event.target.closest("[data-audio-category]");
     if (tab) { view.activeCategory = tab.dataset.audioCategory || ""; view.page = 1; void load(); return; }
     const retry = event.target.closest("[data-audio-retry]");
@@ -678,7 +696,8 @@ export async function initAudioLibrary(root) {
       if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(nav);
       else if (typeof document !== "undefined" && document.dispatchEvent) document.dispatchEvent(nav);
     } catch (_) {}
-  });
+  };
+  root.addEventListener("click", onRootClick);
   root.addEventListener("submit", (event) => {
     const form = event.target.closest("[data-audio-search]");
     if (!form) return;
@@ -691,6 +710,25 @@ export async function initAudioLibrary(root) {
   await load();
   scheduleRefresh();
 }
+// One auto-refresh timer for the whole page, not one per mount. The listen and
+// library pages rebuild their root on every state change (each keystroke in the
+// search box), and a per-mount setInterval meant a new timer every time the
+// catalog was remounted, each one firing a forced full re-download later.
+let sharedRefreshTimer = null;
+let sharedRefreshTarget = null;
+function startSharedRefresh(getRoot) {
+  sharedRefreshTarget = getRoot;
+  if (sharedRefreshTimer || typeof setInterval !== "function") return sharedRefreshTimer;
+  sharedRefreshTimer = setInterval(() => {
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    const root = sharedRefreshTarget ? sharedRefreshTarget() : null;
+    if (!root || (typeof document !== "undefined" && document.contains && !document.contains(root))) return;
+    void ensureSharedCatalog({ force: true });
+  }, LOCAL_FRESH_MS);
+  return sharedRefreshTimer;
+}
+
 export function renderAudioLibrarySection(query) {
   return '<section id="audio-library-root" data-seraph-query="' + escapeHtml(query || "") + '" aria-label="Seraph Media audio"></section>';
 }
@@ -761,6 +799,23 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
       const list = cleanTracks(view.tracks.length ? view.tracks : catalogStore.tracks);
       return list.find((t) => t.slug === slug) || null;
     },
+    // Repointing at a new root keeps the listener, the interval and the store
+    // subscription exactly as they are, so a re-render never restarts the sweep.
+    attach(nextRoot, nextQuery) {
+      if (!nextRoot || nextRoot === root) return false;
+      root.removeEventListener("click", onRootClick);
+      root = nextRoot;
+      root.dataset.mounted = "true";
+      if (nextQuery !== undefined) {
+        view.query = String(nextQuery || "");
+        root.dataset.seraphQuery = view.query;
+      }
+      if (view.filter) root.dataset.seraphFilter = view.filter;
+      root.addEventListener("click", onRootClick);
+      render();
+      return true;
+    },
+    get root() { return root; },
     get loaded() { return view.loaded; },
     get total() { return view.total; },
     get complete() { return view.complete; },
@@ -790,18 +845,7 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
 
   void ensureSharedCatalog();
 
-  let refreshTimer = null;
-  if (typeof setInterval === "function") {
-    refreshTimer = setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-      if (typeof document !== "undefined" && document.contains && !document.contains(root)) {
-        clearInterval(refreshTimer);
-        return;
-      }
-      void api.refresh();
-    }, LOCAL_FRESH_MS);
-  }
+  startSharedRefresh(function current() { return root; });
   return api;
 }
 

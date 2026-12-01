@@ -679,3 +679,18 @@ html[data-theme="dark"] .reader-heading {
 .audio-library-progress strong { font-variant-numeric: tabular-nums; }
 .audio-library-progress-track { height: 4px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
 .audio-library-progress-track span { display: block; height: 100%; border-radius: 999px; background: currentColor; transition: width 240ms ease; }
+
+.audio-library-spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.5em;
+  vertical-align: -0.12em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: audio-library-spin 0.7s linear infinite;
+}
+@keyframes audio-library-spin { to { transform: rotate(360deg); } }
+.audio-library-progress-count { font-size: 0.85em; opacity: 0.75; }
+.audio-library-attribution { color: var(--muted, #6b7280); font-size: 0.9em; margin: 0.25rem 0 1rem; }

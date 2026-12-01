@@ -126,13 +126,11 @@ test("public audio loads published Supabase programmes and shared listener inter
   const listenPage = renderLiveAudioPage(data, "", "");
   assert.match(listenPage, /<h2 id="audio-library-heading">Past recordings<\/h2>/);
   assert.doesNotMatch(listenPage, /aria-label="Live now"/);
-  assert.match(listenPage, /audio-library-nav-listen is-active/);
-  assert.match(listenPage, /audio-library-nav-live" type/);
+  assert.doesNotMatch(listenPage, /audio-library-bottom-nav/);
   const livePage = renderLiveAudioPage(data, "", "__live__");
   assert.match(livePage, /<h2 id="audio-library-heading">Live and upcoming<\/h2>/);
   assert.doesNotMatch(livePage, /aria-label="Live now"/);
-  assert.match(livePage, /audio-library-nav-live is-active/);
-  assert.match(livePage, /audio-library-nav-listen" type/);
+  assert.doesNotMatch(livePage, /audio-library-bottom-nav/);
   assert.match(livePage, /data-testid="audio-program-/);
   const recordedData = { ...data, programs: [{ ...program, onAir: false, status: "published", date: "2026-01-01", embedUrl: "", iframeUrl: "", recordingUrl: "https://example.invalid/recording.mp3" }] };
   const programmePage = renderLiveAudioPage(recordedData, "", "", "Sunday Service");
