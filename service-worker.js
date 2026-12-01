@@ -1,4 +1,4 @@
-const CACHE_NAME = "cns-lightbearer-1.17.19";
+const CACHE_NAME = "cns-lightbearer-1.17.20";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -82,6 +82,24 @@ self.addEventListener("fetch", function (event) {
         return caches.match(request).then(function (cached) {
           return cached || caches.match(new URL("./index.html", self.location.href).href) || caches.match(new URL("./hymnal.html", self.location.href).href);
         });
+      })
+    );
+    return;
+  }
+
+  const isCode = /\.(js|css)$/i.test(url.pathname);
+  if (isCode) {
+    // Network-first for app code and styles. Cache-first here kept serving an
+    // older build after a deploy, which is one way a fix could look unshipped.
+    event.respondWith(
+      fetch(request).then(function (response) {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(function (cache) { cache.put(request, copy); });
+        }
+        return response;
+      }).catch(function () {
+        return caches.match(request);
       })
     );
     return;

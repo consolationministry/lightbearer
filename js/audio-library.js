@@ -427,7 +427,20 @@ export async function initAudioLibrary(root) {
     } catch (_) { return null; }
   }
   function saveCatalogSnapshot() {
-    try { localStorage.setItem(CATALOG_KEY, JSON.stringify({ at: Date.now(), tracks: view.tracks })); } catch (_) {}
+    try {
+      // A partial load must never overwrite a longer snapshot. Writing 150 of
+      // 3,876 tracks over a good catalog is what made the Listen page come back
+      // stuck at 150 forever. Also record whether the catalog is complete so a
+      // stale prefix is known to be a prefix.
+      const raw = localStorage.getItem(CATALOG_KEY);
+      const previous = raw ? JSON.parse(raw) : null;
+      const previousLength = previous && Array.isArray(previous.tracks) ? previous.tracks.length : 0;
+      const total = Number(view.total) || view.tracks.length;
+      const failed = Array.isArray(view.failedPages) ? view.failedPages.length : 0;
+      const complete = !view.error && !failed && view.tracks.length >= total && total > 0;
+      if (view.tracks.length < previousLength && !complete) return;
+      localStorage.setItem(CATALOG_KEY, JSON.stringify({ at: Date.now(), total: total, complete: complete, tracks: view.tracks }));
+    } catch (_) {}
   }
 
   let loadToken = 0;
@@ -476,7 +489,7 @@ export async function initAudioLibrary(root) {
       const snapshot = loadCatalogSnapshot();
       if (snapshot) {
         view.tracks = snapshot.tracks;
-        view.total = snapshot.tracks.length;
+        view.total = Number(snapshot.total) || snapshot.tracks.length;
         view.loaded = snapshot.tracks.length;
         view.error = "";
         view.catalogReady = true;
@@ -547,16 +560,32 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
     } catch (_) { return null; }
   }
   function saveCatalogSnapshot() {
-    try { localStorage.setItem(CATALOG_KEY, JSON.stringify({ at: Date.now(), tracks: view.tracks })); } catch (_) {}
+    try {
+      // A partial load must never overwrite a longer snapshot. Writing 150 of
+      // 3,876 tracks over a good catalog is what made the Listen page come back
+      // stuck at 150 forever. Also record whether the catalog is complete so a
+      // stale prefix is known to be a prefix.
+      const raw = localStorage.getItem(CATALOG_KEY);
+      const previous = raw ? JSON.parse(raw) : null;
+      const previousLength = previous && Array.isArray(previous.tracks) ? previous.tracks.length : 0;
+      const total = Number(view.total) || view.tracks.length;
+      const failed = Array.isArray(view.failedPages) ? view.failedPages.length : 0;
+      const complete = !view.error && !failed && view.tracks.length >= total && total > 0;
+      if (view.tracks.length < previousLength && !complete) return;
+      localStorage.setItem(CATALOG_KEY, JSON.stringify({ at: Date.now(), total: total, complete: complete, tracks: view.tracks }));
+    } catch (_) {}
   }
   function render() { root.innerHTML = renderEmbeddedTracks({ ...view, slotOnly }); }
   function loadSnapshotIfAny() {
     const snapshot = loadCatalogSnapshot();
     if (snapshot) {
       view.tracks = snapshot.tracks;
-      view.total = snapshot.tracks.length;
+      // Keep the API total, not the snapshot length: a 150-track prefix has to
+      // read "150 of 3,876" so the page can never look finished while short.
+      view.total = Number(snapshot.total) || snapshot.tracks.length;
       view.loaded = snapshot.tracks.length;
-      view.loading = false;
+      view.loading = view.loaded < view.total;
+      view.failedPages = [];
       render();
       return true;
     }
@@ -647,23 +676,48 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
       }
     }
   } else {
-    // A snapshot may be a stale prefix (e.g. 50 tracks). Revalidate to the
-    // full catalog in the background; refresh replaces the list outright.
+    // A snapshot may be a stale prefix (e.g. 150 of 3,876 tracks). Show it at
+    // once, then stream every page into the same view with a visible counter
+    // and visible failures, so the list grows instead of silently sitting on
+    // the old prefix.
+    if (view.loaded < view.total) render();
     void (async () => {
       try {
         const first = await fetchTracks({ page: 1, limit: PAGE_LIMIT }).catch(() => null);
-        if (!first) return;
+        if (!first) {
+          view.error = "Some Seraph tracks could not be loaded. Please try again.";
+          view.loading = false;
+          render();
+          return;
+        }
         const envelope = parseTracksEnvelope(first);
+        view.total = envelope.total;
+        view.tracks = [];
+        view.loaded = 0;
+        view.failedPages = [];
+        view.error = "";
+        view.loading = true;
+        render();
         const result = await fetchAllPages({
           fetchPage: (opts) => fetchTracks(opts),
           total: envelope.total,
-          onPage: () => {},
-          onPageError: () => {}
+          onPage: (pageTracks) => {
+            view.tracks = view.tracks.concat(pageTracks);
+            view.loaded = view.tracks.length;
+            view.loading = true;
+            render();
+          },
+          onPageError: (failure) => {
+            if (failure && failure.fatal) return;
+            view.failedPages = view.failedPages.concat([failure]);
+            render();
+          }
         });
         view.tracks = result.tracks;
         view.loaded = result.tracks.length;
         view.total = result.total;
         view.failedPages = result.failedPages;
+        view.loading = false;
         if (result.failedPages.length || result.fatal) {
           view.error = "Some Seraph tracks could not be loaded. Please try again.";
         } else {
@@ -671,7 +725,11 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
         }
         saveCatalogSnapshot();
         render();
-      } catch (_) { /* keep showing the snapshot */ }
+      } catch (_) {
+        view.loading = false;
+        if (!view.tracks.length) view.error = "Some Seraph tracks could not be loaded. Please try again.";
+        render();
+      }
     })();
   }
 
@@ -699,14 +757,21 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
         onPage: (pageTracks) => {
           view.tracks = view.tracks.concat(pageTracks);
           view.loaded = view.tracks.length;
+          view.total = envelope.total;
+          view.loading = true;
           render();
         },
-        onPageError: () => {}
+        onPageError: (failure) => {
+          if (failure && failure.fatal) return;
+          view.failedPages = view.failedPages.concat([failure]);
+          render();
+        }
       });
       view.tracks = result.tracks;
       view.loaded = result.tracks.length;
       view.total = result.total;
       view.failedPages = result.failedPages;
+      view.loading = false;
       if (result.failedPages.length || result.fatal) {
         view.error = "Some Seraph tracks could not be loaded. Please try again.";
       } else {
