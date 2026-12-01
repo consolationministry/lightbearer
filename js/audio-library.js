@@ -334,6 +334,155 @@ export function renderEmbeddedFilterTabs(activeFilter = "", counts = {}) {
   return '<div class="audio-cat-tabs audio-filter-tabs" role="tablist" aria-label="Seraph audio filters">' + rows + '</div>';
 }
 
+// ---------------------------------------------------------------------------
+// One shared catalog for the whole session.
+// The listen page rebuilds #audio-library-root on every app render, so each
+// mount used to build a fresh controller and refetch all 78 API pages, and
+// every streamed page called render() and rebuilt thousands of rows. That is
+// what made the library crawl in 50-track steps and feel laggy. The catalog
+// now lives here once: a mount reads it synchronously, pages stream into it
+// without touching the DOM, and the list is swapped in a single render when
+// the whole catalog is in memory.
+// ---------------------------------------------------------------------------
+const CATALOG_KEY = "lightbearer-seraph-catalog-v1";
+const catalogStore = {
+  tracks: [],
+  total: 0,
+  loaded: 0,
+  complete: false,
+  at: 0,
+  loading: false,
+  failedPages: [],
+  error: "",
+  promise: null
+};
+const catalogListeners = new Set();
+
+function hydrateStoreFromSnapshot() {
+  if (catalogStore.tracks.length) return;
+  try {
+    const raw = localStorage.getItem(CATALOG_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || !Array.isArray(parsed.tracks) || !parsed.tracks.length) return;
+    catalogStore.tracks = parsed.tracks;
+    catalogStore.loaded = parsed.tracks.length;
+    catalogStore.total = Number(parsed.total) || parsed.tracks.length;
+    catalogStore.complete = Boolean(parsed.complete);
+    catalogStore.at = Number(parsed.at) || 0;
+  } catch (_) {}
+}
+
+// Only a complete catalog is ever written: a partial run must never replace a
+// good snapshot, and the UI reads the honest total from the API envelope.
+function saveStoreSnapshot() {
+  try {
+    localStorage.setItem(CATALOG_KEY, JSON.stringify({
+      at: catalogStore.at,
+      total: catalogStore.total,
+      complete: true,
+      tracks: catalogStore.tracks
+    }));
+  } catch (_) {}
+}
+
+function notifyCatalog() {
+  catalogListeners.forEach((listener) => { try { listener(); } catch (_) {} });
+}
+
+export function subscribeCatalog(listener) {
+  if (typeof listener !== "function") return function () {};
+  catalogListeners.add(listener);
+  return function () { catalogListeners.delete(listener); };
+}
+
+export function getSharedCatalogTrack(slug) {
+  const key = String(slug || "");
+  if (!key) return null;
+  if (!catalogStore.tracks.length) hydrateStoreFromSnapshot();
+  const list = cleanTracks(catalogStore.tracks);
+  return list.find((track) => track.slug === key) || null;
+}
+
+export function getSharedCatalog() {
+  if (!catalogStore.tracks.length) hydrateStoreFromSnapshot();
+  return {
+    loaded: catalogStore.loaded,
+    total: catalogStore.total,
+    complete: catalogStore.complete,
+    loading: catalogStore.loading
+  };
+}
+
+export function seraphProgressHtml(loaded = 0, total = 0) {
+  const pct = total > 0 ? Math.max(0, Math.min(100, Math.round((loaded / total) * 100))) : 0;
+  return '<div class="audio-library-progress" data-seraph-progress role="status" aria-live="polite">' +
+    '<p>Loading the full audio library… <strong>' + Number(loaded || 0).toLocaleString() + '</strong> of ' +
+    (total > 0 ? Number(total).toLocaleString() : "…") + ' tracks</p>' +
+    '<div class="audio-library-progress-track" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
+    '</div>';
+}
+
+// Loads every page of the Seraph catalog into the shared store. Concurrent
+// callers share one run, so remounting the page cannot start a second sweep.
+export function ensureSharedCatalog({ force = false } = {}) {
+  if (!force && catalogStore.complete && catalogStore.tracks.length && Date.now() - catalogStore.at < CACHE_TTL_MS) {
+    return Promise.resolve(catalogStore);
+  }
+  if (catalogStore.promise) return catalogStore.promise;
+  catalogStore.promise = (async () => {
+    const hadTracks = catalogStore.tracks.length > 0;
+    catalogStore.loading = true;
+    catalogStore.error = "";
+    catalogStore.failedPages = [];
+    if (!hadTracks) { catalogStore.loaded = 0; catalogStore.total = 0; }
+    notifyCatalog();
+    try {
+      const first = await fetchTracks({ page: 1, limit: PAGE_LIMIT });
+      const envelope = parseTracksEnvelope(first);
+      catalogStore.total = envelope.total || catalogStore.total || 0;
+      notifyCatalog();
+      const result = await fetchAllPages({
+        fetchPage: (opts) => fetchTracks(opts),
+        total: envelope.total,
+        onPage: (pageTracks, loaded) => {
+          // Progress counter only. No list rebuild, no scroll jump.
+          catalogStore.loaded = Number(loaded) || catalogStore.loaded;
+          notifyCatalog();
+        },
+        onPageError: (failure) => {
+          if (failure && failure.fatal) return;
+          catalogStore.failedPages = catalogStore.failedPages.concat([failure]);
+        }
+      });
+      const nextTracks = result.tracks;
+      const total = result.total || nextTracks.length;
+      const complete = !result.fatal && result.failedPages.length === 0 && nextTracks.length > 0 && nextTracks.length >= total;
+      if (complete || !catalogStore.tracks.length) {
+        catalogStore.tracks = nextTracks;
+        catalogStore.loaded = nextTracks.length;
+      }
+      catalogStore.total = total || catalogStore.total;
+      catalogStore.failedPages = result.failedPages;
+      catalogStore.complete = complete;
+      if (complete) {
+        catalogStore.at = Date.now();
+        saveStoreSnapshot();
+      }
+      if (!complete) {
+        catalogStore.error = "Some Seraph tracks could not be loaded. Please try again.";
+      }
+    } catch (error) {
+      catalogStore.error = error && error.message ? error.message : "Audio library could not be loaded right now.";
+    } finally {
+      catalogStore.loading = false;
+      catalogStore.promise = null;
+      notifyCatalog();
+    }
+    return catalogStore;
+  })();
+  return catalogStore.promise;
+}
+
 export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loading = false, error = "", loaded = 0, total = 0, failedPages = [], slotOnly = false } = {}) {
   const cleaned = cleanTracks(tracks);
   const counts = {
@@ -348,14 +497,18 @@ export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loa
     ? '<p class="audio-library-streaming" role="' + (error || (Array.isArray(failedPages) && failedPages.length) ? "alert" : "status") + '">' + escapeHtml(status.message) +
       ((error || (Array.isArray(failedPages) && failedPages.length)) ? ' <button type="button" class="audio-library-retry" data-audio-retry>Retry</button>' : "") + '</p>'
     : "";
+  const progressHtml = loading ? seraphProgressHtml(loaded, total) : "";
+  const rows = list.map(renderTrackRow).join("");
+  const listHtml = slotOnly ? rows : '<div class="audio-library-list" aria-live="polite">' + rows + '</div>';
+  // While the catalog streams in, show honest progress instead of a half-built
+  // list. A complete list from a previous mount stays on screen and only gains
+  // the progress strip, so nothing flickers or reflows underneath the reader.
   const body = loading && !list.length
-    ? '<p class="audio-library-streaming" role="status">Loading Seraph audio…</p>'
-    : loading && list.length
-    ? (slotOnly ? list.map(renderTrackRow).join("") : '<div class="audio-library-list" aria-live="polite">' + list.map(renderTrackRow).join("") + '</div>')
-    : error
-      ? '<p class="audio-library-streaming" role="alert">' + escapeHtml(error) + '</p>'
-      : list.length
-        ? (slotOnly ? list.map(renderTrackRow).join("") : '<div class="audio-library-list" aria-live="polite">' + list.map(renderTrackRow).join("") + '</div>')
+    ? progressHtml
+    : list.length
+      ? progressHtml + listHtml
+      : error
+        ? '<p class="audio-library-streaming" role="alert">' + escapeHtml(error) + '</p>'
         : (String(query || "").trim() || String(filter || "").trim())
           ? '<p class="audio-library-streaming">No Seraph audio matches that search.</p>'
           : '<p class="audio-library-streaming">No Seraph audio shows here yet. New audio will appear here once it is published.</p>';
@@ -549,48 +702,24 @@ export function renderAudioLibrarySection(query) {
 export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
   if (!root) return null;
   const slotOnly = root.dataset && root.dataset.seraphSlot === "grid";
-  const CATALOG_KEY = "lightbearer-seraph-catalog-v1";
-  const view = { tracks: [], loading: false, error: "", loaded: 0, total: 0, failedPages: [], query: String(initialQuery || ""), filter: "" };
+  const view = { tracks: [], loading: false, error: "", loaded: 0, total: 0, failedPages: [], complete: false, query: String(initialQuery || ""), filter: root.dataset ? String(root.dataset.seraphFilter || "") : "" };
 
-  function loadCatalogSnapshot() {
-    try {
-      const raw = localStorage.getItem(CATALOG_KEY);
-      const parsed = raw ? JSON.parse(raw) : null;
-      return parsed && Array.isArray(parsed.tracks) && parsed.tracks.length ? parsed : null;
-    } catch (_) { return null; }
-  }
-  function saveCatalogSnapshot() {
-    try {
-      // A partial load must never overwrite a longer snapshot. Writing 150 of
-      // 3,876 tracks over a good catalog is what made the Listen page come back
-      // stuck at 150 forever. Also record whether the catalog is complete so a
-      // stale prefix is known to be a prefix.
-      const raw = localStorage.getItem(CATALOG_KEY);
-      const previous = raw ? JSON.parse(raw) : null;
-      const previousLength = previous && Array.isArray(previous.tracks) ? previous.tracks.length : 0;
-      const total = Number(view.total) || view.tracks.length;
-      const failed = Array.isArray(view.failedPages) ? view.failedPages.length : 0;
-      const complete = !view.error && !failed && view.tracks.length >= total && total > 0;
-      if (view.tracks.length < previousLength && !complete) return;
-      localStorage.setItem(CATALOG_KEY, JSON.stringify({ at: Date.now(), total: total, complete: complete, tracks: view.tracks }));
-    } catch (_) {}
+  function syncFromStore() {
+    view.tracks = catalogStore.tracks;
+    view.loaded = catalogStore.loaded || catalogStore.tracks.length;
+    view.total = catalogStore.total || catalogStore.tracks.length;
+    view.loading = catalogStore.loading;
+    view.complete = catalogStore.complete;
+    view.failedPages = catalogStore.failedPages;
+    view.error = catalogStore.error;
   }
   function render() { root.innerHTML = renderEmbeddedTracks({ ...view, slotOnly }); }
-  function loadSnapshotIfAny() {
-    const snapshot = loadCatalogSnapshot();
-    if (snapshot) {
-      view.tracks = snapshot.tracks;
-      // Keep the API total, not the snapshot length: a 150-track prefix has to
-      // read "150 of 3,876" so the page can never look finished while short.
-      view.total = Number(snapshot.total) || snapshot.tracks.length;
-      view.loaded = snapshot.tracks.length;
-      view.loading = view.loaded < view.total;
-      view.failedPages = [];
-      render();
-      return true;
-    }
-    return false;
-  }
+
+  // Paint synchronously from whatever is already in memory (session catalog or
+  // the last complete snapshot) so the page never opens on an empty list.
+  hydrateStoreFromSnapshot();
+  syncFromStore();
+  render();
 
   root.addEventListener("click", (event) => {
     const retry = event.target.closest("[data-audio-retry]");
@@ -606,8 +735,8 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
     if (!play || !play.dataset.audioPlay) return;
     // Wale asked Play to open a dedicated player page, not expand the embed inside the card.
     // Do NOT unhide/expand the inline iframe here. Flash the slug on the root and
-    // let app.js switch to the player view; the embedded controller stays alive
-    // even when the root is detached during navigation.
+    // let app.js switch to the player view; the shared catalog keeps the track
+    // resolvable even after this root is detached.
     setSeraphPlayTrack(play.dataset.audioPlay);
     if (root.dataset) root.dataset.seraphPlay = play.dataset.audioPlay;
     try {
@@ -629,160 +758,50 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
       render();
     },
     getTrack(slug) {
-      const list = cleanTracks(view.tracks);
+      const list = cleanTracks(view.tracks.length ? view.tracks : catalogStore.tracks);
       return list.find((t) => t.slug === slug) || null;
     },
     get loaded() { return view.loaded; },
     get total() { return view.total; },
+    get complete() { return view.complete; },
     get query() { return view.query; },
     get filter() { return view.filter; }
   };
 
-  if (!loadSnapshotIfAny()) {
-    view.loading = true;
-    render();
-    try {
-      const first = await fetchTracks({ page: 1, limit: PAGE_LIMIT }).catch(() => null);
-      if (!first) { throw new Error("Audio library could not be loaded right now."); }
-      const envelope = parseTracksEnvelope(first);
-      view.loading = true;
-      render();
-      const result = await fetchAllPages({
-        fetchPage: (opts) => fetchTracks(opts),
-        total: envelope.total,
-        onPage: (pageTracks) => {
-          view.tracks = view.tracks.concat(pageTracks);
-          view.loaded = view.tracks.length;
-          view.loading = true;
-          render();
-        },
-        onPageError: () => {}
-      });
-      view.tracks = result.tracks;
-      view.loaded = result.tracks.length;
-      view.total = result.total;
-      view.failedPages = result.failedPages;
-      view.loading = false;
-      if (result.failedPages.length || result.fatal) {
-        view.error = "Some Seraph tracks could not be loaded. Please try again.";
-      }
-      saveCatalogSnapshot();
-      render();
-    } catch (error) {
-      if (!loadSnapshotIfAny()) {
-        view.error = error && error.message ? error.message : "Audio library could not be loaded right now.";
-        view.loading = false;
-        render();
-      }
+  // Streamed pages only tick the counter. The list itself is rebuilt once, when
+  // the full catalog lands, so the reader never watches rows appear in steps.
+  const unsubscribe = subscribeCatalog(() => {
+    if (typeof document !== "undefined" && document.contains && !document.contains(root)) {
+      unsubscribe();
+      return;
     }
-  } else {
-    // A snapshot may be a stale prefix (e.g. 150 of 3,876 tracks). Show it at
-    // once, then stream every page into the same view with a visible counter
-    // and visible failures, so the list grows instead of silently sitting on
-    // the old prefix.
-    if (view.loaded < view.total) render();
-    void (async () => {
-      try {
-        const first = await fetchTracks({ page: 1, limit: PAGE_LIMIT }).catch(() => null);
-        if (!first) {
-          view.error = "Some Seraph tracks could not be loaded. Please try again.";
-          view.loading = false;
-          render();
-          return;
-        }
-        const envelope = parseTracksEnvelope(first);
-        view.total = envelope.total;
-        view.tracks = [];
-        view.loaded = 0;
-        view.failedPages = [];
-        view.error = "";
-        view.loading = true;
-        render();
-        const result = await fetchAllPages({
-          fetchPage: (opts) => fetchTracks(opts),
-          total: envelope.total,
-          onPage: (pageTracks) => {
-            view.tracks = view.tracks.concat(pageTracks);
-            view.loaded = view.tracks.length;
-            view.loading = true;
-            render();
-          },
-          onPageError: (failure) => {
-            if (failure && failure.fatal) return;
-            view.failedPages = view.failedPages.concat([failure]);
-            render();
-          }
-        });
-        view.tracks = result.tracks;
-        view.loaded = result.tracks.length;
-        view.total = result.total;
-        view.failedPages = result.failedPages;
-        view.loading = false;
-        if (result.failedPages.length || result.fatal) {
-          view.error = "Some Seraph tracks could not be loaded. Please try again.";
-        } else {
-          view.error = "";
-        }
-        saveCatalogSnapshot();
-        render();
-      } catch (_) {
-        view.loading = false;
-        if (!view.tracks.length) view.error = "Some Seraph tracks could not be loaded. Please try again.";
-        render();
-      }
-    })();
-  }
+    syncFromStore();
+    const progressEl = root.querySelector("[data-seraph-progress]");
+    if (catalogStore.loading && progressEl && root.querySelector("[data-audio-play]")) {
+      progressEl.outerHTML = seraphProgressHtml(view.loaded, view.total);
+      return;
+    }
+    render();
+  });
+
+  api.refresh = async function () {
+    await ensureSharedCatalog({ force: true });
+  };
+
+  void ensureSharedCatalog();
 
   let refreshTimer = null;
-  function scheduleRefresh() {
-    if (refreshTimer) clearInterval(refreshTimer);
+  if (typeof setInterval === "function") {
     refreshTimer = setInterval(() => {
-      if (document.hidden || navigator.onLine === false || !document.contains(root)) return;
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      if (typeof document !== "undefined" && document.contains && !document.contains(root)) {
+        clearInterval(refreshTimer);
+        return;
+      }
       void api.refresh();
     }, LOCAL_FRESH_MS);
   }
-  api.refresh = async function () {
-    if (api._refreshing) return;
-    api._refreshing = true;
-    try {
-      const first = await fetchTracks({ page: 1, limit: PAGE_LIMIT }).catch(() => null);
-      if (!first) return;
-      const envelope = parseTracksEnvelope(first);
-      // Replace the whole catalog with a fresh full-catalog load. The old
-      // bySlug merge deduped records and broke on the first empty page,
-      // so the list could never reach the API total.
-      const result = await fetchAllPages({
-        fetchPage: (opts) => fetchTracks(opts),
-        total: envelope.total,
-        onPage: (pageTracks) => {
-          view.tracks = view.tracks.concat(pageTracks);
-          view.loaded = view.tracks.length;
-          view.total = envelope.total;
-          view.loading = true;
-          render();
-        },
-        onPageError: (failure) => {
-          if (failure && failure.fatal) return;
-          view.failedPages = view.failedPages.concat([failure]);
-          render();
-        }
-      });
-      view.tracks = result.tracks;
-      view.loaded = result.tracks.length;
-      view.total = result.total;
-      view.failedPages = result.failedPages;
-      view.loading = false;
-      if (result.failedPages.length || result.fatal) {
-        view.error = "Some Seraph tracks could not be loaded. Please try again.";
-      } else {
-        view.error = "";
-      }
-      saveCatalogSnapshot();
-      render();
-    } catch (_) { /* keep showing what we already have */ }
-    finally { api._refreshing = false; }
-  };
-  scheduleRefresh();
   return api;
 }
 

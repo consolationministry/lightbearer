@@ -22,32 +22,35 @@ function makeTracks(count) {
   }));
 }
 
-// 1. A partial snapshot must never overwrite a longer one.
+// 1. Only a complete catalog is ever written to the snapshot, and only a
+// complete run may mark the store complete.
 {
-  assert.match(lib, /previousLength/, "snapshot save must compare with the existing length");
-  assert.match(lib, /view\.tracks\.length < previousLength && !complete/, "snapshot save must refuse to shrink the catalog");
-  assert.match(lib, /complete: complete/, "snapshot must record whether it is the whole catalog");
+  assert.match(lib, /catalogStore\.complete = complete/, "store must record whether the run was the whole catalog");
+  const saveBlock = lib.slice(lib.indexOf("function saveStoreSnapshot"));
+  assert.match(saveBlock.slice(0, 500), /complete: true/, "snapshot must state it is the whole catalog");
+  const ensureBlock = lib.slice(lib.indexOf("export function ensureSharedCatalog"), lib.indexOf("export function renderEmbeddedTracks"));
+  assert.match(ensureBlock, /if \(complete\) \{[\s\S]{0,80}saveStoreSnapshot\(\);/, "a partial run must never overwrite a good snapshot");
+  assert.match(ensureBlock, /if \(complete \|\| !catalogStore\.tracks\.length\)/, "a short refresh must not shrink a full in-memory catalog");
 }
 
-// 2. A snapshot prefix must keep the real API total, not its own length.
+// 2. A hydrated snapshot must keep the real API total, not its own length.
 {
-  const block = lib.slice(lib.indexOf("function loadSnapshotIfAny"));
-  assert.match(block, /Number\(snapshot\.total\) \|\| snapshot\.tracks\.length/, "snapshot must reuse the stored API total");
-  assert.doesNotMatch(
-    block.slice(0, 600),
-    /view\.total = snapshot\.tracks\.length;/,
-    "snapshot length must not be reported as the total"
-  );
+  const block = lib.slice(lib.indexOf("function hydrateStoreFromSnapshot"), lib.indexOf("function saveStoreSnapshot"));
+  assert.match(block, /Number\(parsed\.total\) \|\| parsed\.tracks\.length/, "snapshot must reuse the stored API total");
+  assert.match(block, /parsed\.complete/, "snapshot must carry its complete flag");
 }
 
-// 3. The snapshot path must stream the remaining pages with visible progress
-// and record page failures so the Retry button appears.
+// 3. Streaming pages must tick a counter, never rebuild the list, and one mount
+// must never start a second full sweep.
 {
-  const branch = lib.slice(lib.indexOf("A snapshot may be a stale prefix"));
-  const window = branch.slice(0, 3200);
-  assert.match(window, /onPage: \(pageTracks\)/, "snapshot path must render each streamed page");
-  assert.match(window, /onPageError: \(failure\)/, "snapshot path must surface page errors");
-  assert.match(window, /view\.failedPages = view\.failedPages\.concat/, "page failures must reach the view");
+  const ensureBlock = lib.slice(lib.indexOf("export function ensureSharedCatalog"), lib.indexOf("export function renderEmbeddedTracks"));
+  const onPage = ensureBlock.slice(ensureBlock.indexOf("onPage:"), ensureBlock.indexOf("onPageError:"));
+  assert.doesNotMatch(onPage, /innerHTML|render\(/, "streamed pages must not rebuild the list");
+  assert.match(ensureBlock, /if \(catalogStore\.promise\) return catalogStore\.promise/, "concurrent mounts must share one sweep");
+  assert.match(ensureBlock, /failedPages\.concat/, "page failures must reach the view");
+  const init = lib.slice(lib.indexOf("export async function initEmbeddedSeraphTracks"));
+  assert.match(init, /hydrateStoreFromSnapshot\(\);[\s\S]{0,120}render\(\);/, "a mount must paint the catalog it already has before fetching");
+  assert.match(init, /data-seraph-progress|progressEl/, "the progress counter must be updated in place");
 }
 
 // 4. Rendering 3,876 tracks must actually emit 3,876 rows, and the tab count

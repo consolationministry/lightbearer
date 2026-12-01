@@ -9,8 +9,8 @@ test("main app header keeps the hymnal controls without public duplicate-section
   assert.match(appSource, /class="brand-lockup"/);
   assert.match(appSource, /C&S Bible Church/);
   assert.match(appSource, /data-testid="button-header-search"/);
-  assert.match(appSource, /\["listen-live", "Live", "radio"\]/);
-  assert.match(appSource, /\["listen-recorded", "Listen", "radio"\]/);
+  assert.match(appSource, /\["listen-live", "Listing", "radio"\]/);
+  assert.match(appSource, /\["listen-recorded", "Audio Library", "radio"\]/);
   assert.match(appSource, /data-testid="nav-' \+ item\[0\] \+ '"/);
   assert.match(appSource, /data-category="' \+ category \+ '"/);
   assert.match(appSource, /state\.liveAudioCategory \|\| ""/);

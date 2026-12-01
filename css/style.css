@@ -673,3 +673,9 @@ html[data-theme="dark"] .reader-heading {
 /* Keep the primary navigation in one horizontal row, allowing compact labels on phones. */
 .bottom-nav, .app-nav, nav[aria-label="Primary"] { display:flex; flex-wrap:nowrap; overflow-x:auto; }
 .bottom-nav .nav-item, .app-nav .nav-item { flex:1 0 auto; white-space:nowrap; }
+
+.audio-library-progress { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; margin: 0 0 14px; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; background: rgba(255,255,255,0.04); }
+.audio-library-progress p { margin: 0; font-size: 13px; line-height: 1.4; opacity: 0.85; }
+.audio-library-progress strong { font-variant-numeric: tabular-nums; }
+.audio-library-progress-track { height: 4px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+.audio-library-progress-track span { display: block; height: 100%; border-radius: 999px; background: currentColor; transition: width 240ms ease; }

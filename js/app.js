@@ -46,7 +46,7 @@ import {
   toggleAudioPlayback
 } from "./live-audio-player.js";
 import { renderLiveAudioListener, renderLiveAudioPage, updateLiveAudioListener } from "./live-audio-views.js";
-import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, getSeraphPlayTrack, fetchTrack } from "./audio-library.js";
+import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, getSeraphPlayTrack, fetchTrack, getSharedCatalogTrack, getSharedCatalog } from "./audio-library.js";
 import { fetchLibraryBooks, fetchBookPages, fetchPageSocial, likeBookPage, commentOnBookPage } from "./library-data.js";
 
 const splashStartedAt = Date.now();
@@ -88,6 +88,13 @@ function loadSeraphPlayerTrack(slug) {
 }
 function lookupSeraphPlayerTrack(slug) {
   if (seraphPlayerTrackCache.has(slug)) return seraphPlayerTrackCache.get(slug);
+  // Read the shared catalog store first: it is synchronous and survives the
+  // listen page being rebuilt, so the player page opens with the real title and
+  // embed instead of flashing "not in the catalog" while a fetch runs.
+  try {
+    const shared = getSharedCatalogTrack(slug);
+    if (shared) { seraphPlayerTrackCache.set(slug, shared); return shared; }
+  } catch (_) {}
   try {
     if (seraphEmbeddedController && seraphEmbeddedController.getTrack) {
       const found = seraphEmbeddedController.getTrack(slug);
@@ -179,8 +186,8 @@ function renderNav() {
     ["library", "Library", "book"],
     ["recent", "Recent", "history"],
     ["settings", "Settings", "settings"],
-    ["listen-live", "Live", "radio"],
-    ["listen-recorded", "Listen", "radio"]
+    ["listen-live", "Listing", "radio"],
+    ["listen-recorded", "Audio Library", "radio"]
   ];
   nav.innerHTML = items.map(function (item) {
     if (item[0] === "forms") return '<a class="nav-item" href="./forms.html" data-testid="nav-forms">' + icon(item[2]) + '<span>Forms</span></a>';
@@ -1113,7 +1120,14 @@ function render() {
         seraphRoot.dataset.mounted = "true";
         seraphEmbeddedRoot = seraphRoot;
         const controllerPromise = initEmbeddedSeraphTracks(seraphRoot, query);
-        seraphEmbeddedController = { setQuery: function (q) { controllerPromise.then(function (api) { if (api && seraphEmbeddedRoot === seraphRoot) api.setQuery(q); }); }, setFilter: function (f) { controllerPromise.then(function (api) { if (api && seraphEmbeddedRoot === seraphRoot && api.setFilter) api.setFilter(f); }); }, refresh: function () { controllerPromise.then(function (api) { if (api && api.refresh) api.refresh(); }); } };
+        // Keep getTrack on the wrapper: the listen page rebuilt its root, so the
+        // player page must still resolve a track synchronously from here.
+        seraphEmbeddedController = {
+          setQuery: function (q) { controllerPromise.then(function (api) { if (api && api.setQuery) api.setQuery(q); }); },
+          setFilter: function (f) { controllerPromise.then(function (api) { if (api && api.setFilter) api.setFilter(f); }); },
+          refresh: function () { controllerPromise.then(function (api) { if (api && api.refresh) api.refresh(); }); },
+          getTrack: function (slug) { try { return getSharedCatalogTrack(slug); } catch (_) { return null; } }
+        };
       }
     }
   }
@@ -1246,6 +1260,16 @@ async function refreshLiveAudioData() {
   state.liveAudioLoading = true;
   state.liveAudioError = "";
   let loadTimer = null;
+  // Hard stall guard. If a refresh is superseded (or the church service simply
+  // never answers) the loading flag used to stay true forever, which is exactly
+  // the permanent "Loading programmes" the app showed. After 35s the page says
+  // what happened instead of spinning.
+  const stallGuard = window.setTimeout(function () {
+    if (state.view !== "listen" || !state.liveAudioLoading) return;
+    state.liveAudioLoading = false;
+    if (!state.liveAudioError) state.liveAudioError = "Church audio is taking too long to answer. Check the connection and try again.";
+    render();
+  }, 35000);
   try {
     const data = await Promise.race([
       loadPublicLiveAudioData(),
@@ -1281,6 +1305,7 @@ async function refreshLiveAudioData() {
       : "Live Audio could not load. Check your connection and try again.";
   } finally {
     if (loadTimer !== null) window.clearTimeout(loadTimer);
+    window.clearTimeout(stallGuard);
     if (requestToken === state.liveAudioRequestToken) {
       state.liveAudioLoading = false;
       if (state.view === "listen") {
