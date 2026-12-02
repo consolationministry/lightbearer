@@ -686,7 +686,6 @@ export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 
         '<div class="audio-seraph-embed"><iframe title="' + escapeHtml(t.title) + '" src="' + escapeHtml(t.embed_url) + '" allow="autoplay; encrypted-media" allowfullscreen loading="eager" referrerpolicy="no-referrer"></iframe></div>' +
         '<p class="audio-player-note">Seraph Media’s API publishes no direct stream URL, so playback stays in their player. <a href="' + escapeHtml(t.url || "https://www.seraphmedia.com.ng/") + '" target="_blank" rel="noopener noreferrer">Open on Seraph Media</a></p>' +
       '</section>' +
-      (t.url ? '<p class="audio-seraph-page-link">Also on <a href="' + escapeHtml(t.url) + '" target="_blank" rel="noopener noreferrer">Seraph Media</a></p>' : '') +
     '</div></section>';
 }
 
@@ -695,6 +694,8 @@ export function startSeraphBannerRotation(root) {
   const banner = root && root.querySelector ? root.querySelector("[data-seraph-banner]") : null;
   if (!banner) return;
   const slides = Array.prototype.slice.call(banner.querySelectorAll(".audio-seraph-banner-slide"));
+  if (!slides.length) return;
+  if (!banner.querySelector(".audio-seraph-banner-slide.is-current")) slides[0].classList.add("is-current");
   if (slides.length < 2) return;
   const dots = Array.prototype.slice.call(banner.querySelectorAll(".audio-seraph-banner-dots i"));
   let index = 0;
@@ -1016,5 +1017,146 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
   startSharedRefresh(function current() { return root; });
   return api;
 }
+
+// The standalone Audio Library page (audio.html) loads this module without
+// app.js, and app.js is the only thing that listens for the seraph:open-player
+// event the grid raises on Play. That left Play dead on audio.html: the tap
+// fired an event nobody handled, so the page in the user's screenshot never
+// moved to the player. Mount the same full-screen player page the app renders,
+// in its own container next to the grid, so a catalog refresh cannot repaint
+// over an open player.
+function setupStandaloneSeraphPlayer() {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  const root = document.getElementById("audio-library-root");
+  if (!root || !root.parentNode) return;
+  let mount = null;
+  let openSlug = "";
+
+  const getMount = () => {
+    if (mount && mount.isConnected) return mount;
+    mount = document.createElement("div");
+    mount.id = "audio-player-mount";
+    root.parentNode.insertBefore(mount, root.nextSibling);
+    return mount;
+  };
+
+  const pageTitle = document.title;
+
+  const open = (slug) => {
+    const clean = String(slug || "").trim();
+    if (!clean) return;
+    const catalog = readSeraphCatalog();
+    const track = getSharedCatalogTrack(clean) || catalog.find((item) => item && item.slug === clean) || null;
+    const box = getMount();
+    box.innerHTML = renderSeraphPlayerPage({
+      track,
+      trackSlug: clean,
+      loaded: catalog.length,
+      total: catalog.length,
+      backLabel: "Back to Audio Library"
+    });
+    startSeraphBannerRotation(box);
+    openSlug = clean;
+    root.hidden = true;
+    document.body.classList.add("audio-player-open");
+    if (track && track.title) document.title = track.title + " | C&S Bible Church";
+    try { history.replaceState(null, "", location.pathname + location.search + "#player/" + encodeURIComponent(clean)); } catch (_) {}
+    window.scrollTo(0, 0);
+  };
+
+  const close = () => {
+    if (mount) mount.innerHTML = "";
+    openSlug = "";
+    root.hidden = false;
+    if (root.style) root.style.display = "";
+    document.body.classList.remove("audio-player-open");
+    document.title = pageTitle;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
+    window.scrollTo(0, 0);
+    if (root.focus) root.focus({ preventScroll: true });
+  };
+
+  window.addEventListener("seraph:open-player", (event) => open(event && event.detail && event.detail.slug));
+
+  document.addEventListener("click", function (event) {
+    const target = event.target.closest ? event.target.closest("[data-action]") : null;
+    if (!target) return;
+    const action = target.dataset.action;
+    if (action === "back-to-live-audio") {
+      event.preventDefault();
+      close();
+    } else if (action === "seraph-next") {
+      const nextSlug = target.dataset.slug;
+      if (nextSlug) open(nextSlug);
+    } else if (action === "seraph-play-toggle") {
+      // Seraph publishes no stream URL, so playback stays in their embed and
+      // this asks the embed to play or pause; their own controls sit below.
+      const frame = document.querySelector(".audio-seraph-embed iframe");
+      const playing = target.getAttribute("data-playing") === "true";
+      if (frame && frame.contentWindow) {
+        try {
+          frame.contentWindow.postMessage({ method: playing ? "pause" : "play" }, "*");
+          frame.contentWindow.postMessage(playing ? "pause" : "play", "*");
+        } catch (_) {}
+        if (!playing && frame.scrollIntoView) frame.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      target.setAttribute("data-playing", playing ? "false" : "true");
+      target.setAttribute("aria-label", playing ? "Play in the Seraph Media player" : "Pause in the Seraph Media player");
+      target.innerHTML = playing
+        ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.2-6.8c.6-.4.6-1.4 0-1.8L9.6 4.3c-.7-.4-1.6.1-1.6.9Z"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></svg>';
+    } else if (action === "seraph-like") {
+      const slug = String(target.dataset.slug || "");
+      const key = "lightbearer-seraph-likes";
+      let likes = [];
+      try { const raw = localStorage.getItem(key); likes = raw ? JSON.parse(raw) : []; } catch (_) { likes = []; }
+      if (!Array.isArray(likes)) likes = [];
+      const at = likes.indexOf(slug);
+      if (at >= 0) likes.splice(at, 1);
+      else if (slug) likes.push(slug);
+      try { localStorage.setItem(key, JSON.stringify(likes)); } catch (_) {}
+      const on = likes.indexOf(slug) >= 0;
+      target.classList.toggle("is-on", on);
+      target.setAttribute("aria-pressed", on ? "true" : "false");
+      target.setAttribute("aria-label", on ? "Remove from favourites" : "Save to favourites");
+      const heart = target.querySelector("svg");
+      if (heart) heart.setAttribute("fill", on ? "currentColor" : "none");
+    } else if (action === "seraph-share") {
+      const url = target.dataset.url || "https://www.seraphmedia.com.ng/";
+      const title = target.dataset.title ? target.dataset.title + " - Seraph Media" : "Audio on Seraph Media";
+      if (navigator.share) navigator.share({ title: title, text: title, url: url }).catch(function () {});
+      else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(function () { window.open(url, "_blank", "noopener"); });
+      else window.open(url, "_blank", "noopener");
+    }
+  });
+
+  // Deep link: /audio.html#player/<slug> opens straight on the player.
+  const hashSlug = () => {
+    const hash = String(location.hash || "");
+    return hash.indexOf("#player/") === 0 ? decodeURIComponent(hash.slice(8)) : "";
+  };
+  const initial = hashSlug();
+  if (initial) {
+    let tries = 0;
+    const timer = setInterval(function () {
+      tries += 1;
+      if (getSharedCatalogTrack(initial) || readSeraphCatalog().length || tries > 40) {
+        clearInterval(timer);
+        open(initial);
+      }
+    }, 500);
+  }
+  window.addEventListener("hashchange", function () {
+    const slug = hashSlug();
+    if (slug && slug !== openSlug) open(slug);
+    else if (!slug && openSlug) close();
+  });
+}
+
+(function bootStandalonePlayer() {
+  if (typeof document === "undefined") return;
+  if (!document.getElementById("audio-library-root")) return;
+  setupStandaloneSeraphPlayer();
+})();
 
 if (hasDocument) initAudioLibrary(document.getElementById("audio-library-root"));

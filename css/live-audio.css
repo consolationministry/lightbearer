@@ -864,3 +864,31 @@ body.audio-seraph-page-mode .app-shell { background: #050a13 !important; }
   .audio-seraph-page .audio-seraph-banner { border-radius: 18px; margin-bottom: 14px; }
   .audio-seraph-page .audio-listener-content { min-height: calc(100vh - 64px); }
 }
+
+/* v1.17.30: banner gets a real height, calmer player layout.
+   .audio-listener-content is a flex column and the slides are absolute, so
+   aspect-ratio alone left the banner 0px tall and the artwork never showed. */
+.audio-seraph-page .audio-seraph-banner {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  height: 190px;
+  aspect-ratio: auto;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid #26364f;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .42);
+}
+@media (min-width: 621px) { .audio-seraph-page .audio-seraph-banner { height: 250px; } }
+.audio-seraph-page .audio-seraph-banner-slide { border-radius: 20px; overflow: hidden; }
+.audio-seraph-page .audio-seraph-banner-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.audio-seraph-page .audio-seraph-banner-slide.is-current { opacity: 1; }
+.audio-seraph-banner[data-slides="1"] .audio-seraph-banner-slide { opacity: 1; }
+.audio-seraph-page .audio-seraph-head { margin: 2px 0 10px; }
+.audio-seraph-page .audio-seraph-credit { margin: 10px 0 16px; }
+.audio-seraph-page .audio-seraph-controls-note { margin: 8px 0 0; color: #9eabbf !important; font-size: .72rem; line-height: 1.45; }
+.audio-seraph-page .audio-seraph-embed { border-radius: 14px; overflow: hidden; background: #070f1c; }
+.audio-seraph-page .audio-seraph-embed iframe { display: block; width: 100%; height: 150px; border: 0; border-radius: 14px; }
+.audio-seraph-page .audio-seraph-player { padding: 12px !important; border-radius: 18px; background: #081321 !important; border: 1px solid #17263c !important; }
+.audio-seraph-page .audio-player-note { margin: 8px 0 0; color: #93a1b8 !important; font-size: .7rem; line-height: 1.45; }
+.audio-seraph-page .audio-player-note a { color: #bdaaff !important; }
