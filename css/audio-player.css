@@ -833,3 +833,37 @@ iframe.audio-seraph-frame-iframe.audio-seraph-frame-iframe {
   gap: 10px !important;
   padding-top: 12px !important;
 }
+
+/* Player page = app top bar + the player box, nothing under it. The duplicate
+   track title/artist line, the playback-mode strip, the like/next/share deck and
+   the repeated credit that sat below the embed are gone: Seraph's own card in
+   the embed already shows the artwork, title, play button, timeline and credit.
+   The stage is sized to that card (it ends around 200px at phone width) so the
+   frame no longer leaves the tall dead band it did at 360px. */
+section.audio-seraph-page .audio-seraph-stage-frame {
+  display: block !important;
+  flex: 0 0 auto !important;
+  height: 232px !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 12px 0 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border-radius: 18px;
+}
+section.audio-seraph-page .audio-seraph-frame-slot {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+section.audio-seraph-page .seraph-frame-host { border-radius: 18px !important; overflow: hidden !important; }
+body.audio-seraph-page-mode .seraph-frame-host > iframe,
+section.audio-seraph-page .seraph-frame-host > iframe {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  border-radius: 18px;
+}
+section.audio-seraph-page { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }

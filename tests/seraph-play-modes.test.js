@@ -64,50 +64,40 @@ test("seraphStepIndex refuses an index that is not in the catalog", () => {
   assert.equal(seraphStepIndex("play-all", 0, 0), -1);
 });
 
-test("player page shows Next, the three mode buttons, like and share, and no fake play toggle", () => {
+test("player page is the top bar plus the player embed and nothing under it", () => {
   const html = renderSeraphPlayerPage({ track, trackSlug: "x", playMode: "play-all" });
-  assert.match(html, /data-action="seraph-next"/);
-  assert.match(html, /data-action="seraph-mode" data-mode="play-once"/);
-  assert.match(html, /data-action="seraph-mode" data-mode="play-all"/);
-  assert.match(html, /data-action="seraph-mode" data-mode="repeat-one"/);
-  assert.match(html, /data-action="seraph-like"/);
-  assert.match(html, /data-action="seraph-share"/);
-  // The old top play/pause button posted a message the embed never listened for.
-  assert.doesNotMatch(html, /seraph-play-toggle/);
-  assert.doesNotMatch(html, /data-playing/);
-  // One player only: no second set of Lightbearer transport controls.
-  assert.doesNotMatch(html, /audio-seraph-controls/);
+  // The app bar stays: back, the Seraph tag and the link out to the track.
+  assert.match(html, /data-action="back-to-live-audio"/);
+  assert.match(html, /Open on Seraph/);
+  assert.match(html, /href="https:\/\/www\.seraphmedia\.com\.ng\/tracks\/x"/);
   // One player only: the single frame is mounted into the slot after render.
   assert.equal((html.match(/<iframe/g) || []).length, 0);
   assert.equal((html.match(/data-seraph-frame-slot/g) || []).length, 1);
+  // Nothing repeats Seraph's own card underneath it any more.
+  for (const gone of [
+    "audio-seraph-deck",
+    "audio-seraph-mode",
+    "audio-seraph-actions",
+    'data-action="seraph-next"',
+    'data-action="seraph-like"',
+    'data-action="seraph-share"',
+    "seraph-play-toggle",
+    "data-playing",
+  ]) {
+    assert.ok(!html.includes(gone), "player page must not render " + gone);
+  }
+  // The only credit left is the one inside Seraph's embed.
+  assert.doesNotMatch(html, /Used with permission/);
+  assert.doesNotMatch(html, /Audio courtesy of/);
 });
 
-test("player page renders the official embed full-bleed with no card wrapper", () => {
-  const html = renderSeraphPlayerPage({ track, trackSlug: "x" });
-  assert.match(html, /audio-seraph-stage-frame/);
-  assert.match(html, /class="audio-seraph-frame-slot"[^>]*data-seraph-embed="https:\/\/www\.seraphmedia\.com\.ng\/embed\/x"/);
-  // The mounted frame keeps the official embed permissions.
-  assert.match(readFileSync(new URL("../js/audio-library.js", import.meta.url), "utf8"), /setAttribute\("allow", "autoplay; encrypted-media; fullscreen"\)/);
-  // The embed is not nested in the old dark card any more.
-  assert.doesNotMatch(html, /class="audio-seraph-embed"/);
-  assert.doesNotMatch(html, /audio-seraph-player\b/);
-});
-
-test("Seraph credit stays on the page and is linked", () => {
-  const html = renderSeraphPlayerPage({ track, trackSlug: "x" });
-  assert.match(html, /Audio courtesy of <a href="https:\/\/www\.seraphmedia\.com\.ng\/"[^>]*>Seraph Media<\/a>/);
-  assert.match(html, /Used with permission/);
-  assert.match(html, /href="https:\/\/www\.seraphmedia\.com\.ng\/tracks\/x"/);
-});
-
-test("selected mode is the one marked active, and its hint is shown", () => {
+test("player page still records the play mode for next-track logic without a control strip", () => {
   const repeat = renderSeraphPlayerPage({ track, trackSlug: "x", playMode: "repeat-one" });
   assert.match(repeat, /data-seraph-play-mode="repeat-one"/);
-  assert.match(repeat, /class="audio-seraph-mode is-on" data-action="seraph-mode" data-mode="repeat-one"/);
-  assert.match(repeat, /aria-pressed="true"[^>]*>Repeat one</);
+  assert.match(repeat, /data-seraph-next-slug="/);
   const once = renderSeraphPlayerPage({ track, trackSlug: "x", playMode: "play-once" });
   assert.match(once, /data-seraph-play-mode="play-once"/);
-  assert.match(once, /class="audio-seraph-mode is-on" data-action="seraph-mode" data-mode="play-once"/);
+  assert.doesNotMatch(once, /class="audio-seraph-mode/);
 });
 
 test("the app no longer ships a control that posts messages into the embed", () => {
