@@ -49,6 +49,28 @@ let pendingBroadcastFinalization = null;
 let endingBroadcastId = null;
 let unloadWarningHandler = null;
 let audioSettings = Object.assign({}, DEFAULT_AUDIO_SETTINGS);
+// Which capture profile recordings use. "music" (default) keeps instruments and
+// a speaker's full band: no browser echo cancellation, no speech noise
+// suppression, stereo when available, gentle dynamics. "voice" is the old
+// talker-only cleanup. The live listener stream always uses "voice"; this
+// choice only affects what gets recorded, offline or during a broadcast.
+const CAPTURE_PROFILE_STORAGE_KEY = "lightbearer-record-capture-profile";
+function storedCaptureProfile() {
+  try {
+    const saved = globalThis.localStorage && localStorage.getItem(CAPTURE_PROFILE_STORAGE_KEY);
+    return saved === "voice" ? "voice" : "music";
+  } catch (error) {
+    return "music";
+  }
+}
+let recordingCaptureProfile = storedCaptureProfile();
+function setRecordingCaptureProfile(profile) {
+  recordingCaptureProfile = profile === "voice" ? "voice" : "music";
+  try {
+    if (globalThis.localStorage) localStorage.setItem(CAPTURE_PROFILE_STORAGE_KEY, recordingCaptureProfile);
+  } catch (error) {}
+  return recordingCaptureProfile;
+}
 let activeMicMuted = false;
 let activeListenerCount = 0;
 let activeSignalStatus = "connecting";
@@ -638,11 +660,17 @@ async function openOfflineMicTest() {
   if (!offlineDraft.title.trim()) { toast("Enter a title for the offline recording first."); return; }
   offlineStage = "mictest";
   offlineSaveLastError = "";
-  // Offline recordings start with automatic voice level and background noise
-  // reduction on; either can still be switched off. Live defaults are untouched.
+  // Recordings of a service default to music capture: auto voice level and the
+  // background noise gate are speech tools that pump and chop instruments, so
+  // they are only switched on for the talker-only profile. Live defaults are
+  // untouched.
   if (!offlineAutoDefaultsApplied) {
     offlineAutoDefaultsApplied = true;
-    audioSettings = Object.assign({}, audioSettings, { autoVoiceLevel: 1, noiseGate: 1 });
+    if (recordingCaptureProfile === "voice") {
+      audioSettings = Object.assign({}, audioSettings, { autoVoiceLevel: 1, noiseGate: 1 });
+    } else {
+      audioSettings = Object.assign({}, audioSettings, { autoVoiceLevel: 0, noiseGate: 0 });
+    }
     if (activeMicEngine) activeMicEngine.setSettings(audioSettings);
   }
   rerender();
@@ -659,7 +687,7 @@ async function startOfflineRecording() {
   captureOfflineDraft();
   const { title, speaker, category, venue, date, description } = offlineDraft;
   const engine = await ensureMicEngine();
-  const recorder = startLiveAudioRecording(engine.stream, undefined, { audioBitsPerSecond: 128000 });
+  const recorder = startLiveAudioRecording(engine.stream, undefined, { audioBitsPerSecond: 192000 });
   try {
     await createLiveAudioId();
   } catch (e) {}
@@ -1019,6 +1047,12 @@ function renderOfflineRecorder(data) {
     data.categories.map(c => '<option value="' + escapeHtml(c) + '"' + (c === offlineDraft.category ? " selected" : "") + '>' + escapeHtml(c) + '</option>').join("") + '</select></div>' +
     '<div class="admin-field"><label for="offline-venue">Venue</label><input class="form-input" id="offline-venue" name="venue" maxlength="140" value="' + escapeHtml(offlineDraft.venue) + '"></div>' +
     '<div class="admin-field"><label for="offline-date">Date</label><input class="form-input" id="offline-date" name="date" type="date" value="' + escapeHtml(offlineDraft.date) + '"></div>' +
+    '<div class="admin-field"><label for="offline-capture-profile">Recording sound</label><select class="form-select" id="offline-capture-profile" data-capture-profile>' +
+    '<option value="music"' + (recordingCaptureProfile === "music" ? " selected" : "") + '>Speaker, choir &amp; instruments (clearer music)</option>' +
+    '<option value="voice"' + (recordingCaptureProfile === "voice" ? " selected" : "") + '>Voice only (headphones, browser cleanup)</option></select>' +
+    '<small class="audio-field-note">' + (recordingCaptureProfile === "music"
+      ? "Keeps your full voice and instrument range in stereo at 192 kbps and never lets the recording clip. Browser echo cancellation and speech noise cleanup are off, because they eat sustained instruments; if you record from a speaker, put the mic a little away from it and use headphones on the laptop if you can, otherwise the speaker sound and the room sound will still mix."
+      : "Talker-only cleanup: browser echo cancellation and noise suppression are on and the saved file is mono. Use this only when nothing but one voice matters.") + '</small></div>' +
     '<div class="admin-field"><label for="offline-description">Description</label><textarea class="form-textarea" id="offline-description" name="description" rows="3" maxlength="500">' + escapeHtml(offlineDraft.description) + '</textarea></div>' +
     '<div class="admin-field audio-audio-file"><label for="offline-file">Upload a finished audio file instead (optional)</label><input class="form-input" id="offline-file" type="file" accept="audio/webm,audio/ogg,audio/mp4,.webm,.ogg,.m4a" data-offline-file>' +
     '<small class="audio-field-note">Choose a WebM, OGG or M4A file. It uploads to Cloudinary when you save.</small></div>' +
@@ -1368,19 +1402,48 @@ function updateMeter() {
   activeMicFrame = requestAnimationFrame(updateMeter);
 }
 
-async function ensureMicEngine() {
-  if (activeMicEngine) return activeMicEngine;
-  // Recording to a file (offline or live broadcast) needs echo control and
-  // the high-quality capture chain so room speakers do not double up and
-  // programme audio keeps its full range. Streaming alone keeps the
-  // lower-latency defaults.
+function micEngineProfile(options) {
   const offlinePath = offlineStage === "mictest" || offlineStage === "record";
-  const recordPath = offlinePath || activeBroadcastRecordingEnabled;
-  activeMicEngine = await createLiveAudioMicEngine({ settings: audioSettings, deviceId: selectedMicrophoneId, forceEchoCancellation: recordPath, highQualityCapture: recordPath });
+  const recordPath = offlinePath || Boolean(options && options.record) || activeBroadcastRecordingEnabled;
+  if (!recordPath) return "voice";
+  return recordingCaptureProfile;
+}
+
+async function ensureMicEngine(options) {
+  const wantedProfile = micEngineProfile(options);
+  if (activeMicEngine) {
+    // An engine started for a plain mic test is a talker stream. When the same
+    // page then records (offline or a broadcast recording), rebuild it with the
+    // recording profile so the saved file is not stuck on the voice chain. Only
+    // safe before we are live: never swap the mic under an active broadcast.
+    const currentProfile = activeMicEngine.captureProfile || "voice";
+    const recordingInProgress = Boolean(offlineRecorder);
+    if (currentProfile === wantedProfile || activeBroadcaster || recordingInProgress) return activeMicEngine;
+    await activeMicEngine.stop();
+    activeMicEngine = null;
+  }
+  // Recording to a file (offline or a live broadcast) uses the chosen capture
+  // profile: music capture keeps the full band and gentle dynamics so voices and
+  // instruments stay separate, and a final peak limiter guards clipping.
+  // Streaming alone keeps the lower-latency talker defaults.
+  activeMicEngine = await createLiveAudioMicEngine({
+    settings: audioSettings,
+    deviceId: selectedMicrophoneId,
+    captureProfile: wantedProfile,
+    highQualityCapture: wantedProfile === "music"
+  });
+  // Show the operator the values actually running. Music capture applies
+  // gentler defaults than the voice mixer and never runs auto voice level or the
+  // noise gate, so the sliders must not claim otherwise.
+  if (typeof activeMicEngine.getSettings === "function") {
+    audioSettings = Object.assign({}, audioSettings, activeMicEngine.getSettings());
+  }
   const status = document.querySelector("[data-audio-mic-status]");
   if (status) status.textContent = activeMicEngine.pitchAvailable
     ? "Microphone is on. Speak to check your voice and waveform. " + describeNoiseReduction(activeMicEngine.noiseInfo, audioSettings.noiseGate >= 1)
-    : "Microphone is on. EQ and level work; pitch shift is not supported in this browser.";
+    : (activeMicEngine.captureProfile === "music"
+      ? "Microphone is on. Recording sound is speaker and instruments: pitch shift is off and the saved file keeps the full range. " + describeNoiseReduction(activeMicEngine.noiseInfo, false)
+      : "Microphone is on. EQ and level work; pitch shift is not supported in this browser.");
   const startButton = document.querySelector('[data-action="audio-admin-mic-test"]');
   const stopButton = document.querySelector('[data-action="audio-admin-mic-stop"]');
   const readyStatus = document.querySelector("[data-audio-ready-status]");
@@ -1445,7 +1508,7 @@ function downloadDrafts() {
 async function beginBroadcast(programId, recordBroadcast) {
   const program = cachedData.programs.find(item => item.id === programId);
   if (!program) throw new Error("Choose a saved programme first.");
-  const mic = await ensureMicEngine();
+  const mic = await ensureMicEngine({ record: Boolean(recordBroadcast) });
   const sessionId = createLiveAudioId();
   activeMicMuted = false;
   activeListenerCount = 0;
@@ -1459,11 +1522,11 @@ async function beginBroadcast(programId, recordBroadcast) {
   let startedProgram = null;
   try {
     if (recordBroadcast) {
-      // Broadcast recording uses the same 128 kbps as offline recordings so
+      // Broadcast recording uses the same 192 kbps as offline recordings so
       // speaker/engine audio is not degraded in the saved take. The live
       // listener stream itself is unchanged.
       recorder = startLiveAudioRecording(mic.stream, undefined, {
-        audioBitsPerSecond: 128000,
+        audioBitsPerSecond: 192000,
         onSegment: segment => uploadAdminLiveAudioSegment(programId, sessionId, segment)
       });
     }
@@ -2134,6 +2197,21 @@ if (typeof document !== "undefined" && document.addEventListener) {
     }
     if (input.matches("[data-audio-file]")) {
       pendingAudioFile = input.files && input.files[0] ? input.files[0] : null;
+      return;
+    }
+    if (input.matches("[data-capture-profile]")) {
+      setRecordingCaptureProfile(input.value);
+      // The next mic check/recording must be built with the new profile, so drop
+      // any engine that is not recording right now.
+      if (activeMicEngine && !offlineRecorder && !activeBroadcaster) {
+        try { await activeMicEngine.stop(); } catch (error) {}
+        activeMicEngine = null;
+      }
+      offlineAutoDefaultsApplied = false;
+      toast(recordingCaptureProfile === "music"
+        ? "Recording sound set to speaker and instruments. Full band, stereo, no browser speech cleanup."
+        : "Recording sound set to voice only. Browser cleanup on, mono.");
+      rerender();
       return;
     }
     if (!input.matches("[data-audio-image-file]")) return;

@@ -35,10 +35,11 @@ export function startLiveAudioRecording(stream, Recorder = globalThis.MediaRecor
   }
 
   const mimeType = chooseMimeType(Recorder);
-  // Default to 128 kbps; a caller may still opt in to a different bitrate
-  // within the safe 32-256 kbps range.
+  // Default to 192 kbps. 128 kbps is fine for a single talking voice, but it
+  // thins out cymbals, strings and overlapping voices in a service recording,
+  // so recordings default higher and may still opt into 64-256 kbps.
   const bitrate = Number(opts.audioBitsPerSecond);
-  const recorderOptions = { audioBitsPerSecond: Number.isFinite(bitrate) && bitrate >= 32000 && bitrate <= 256000 ? bitrate : 128000 };
+  const recorderOptions = { audioBitsPerSecond: Number.isFinite(bitrate) && bitrate >= 64000 && bitrate <= 256000 ? bitrate : 192000 };
   if (mimeType) recorderOptions.mimeType = mimeType;
   const recorder = new Recorder(stream, recorderOptions);
   const chunks = [];

@@ -87,6 +87,60 @@ export const DEFAULT_AUDIO_SETTINGS = Object.freeze(
   Object.fromEntries(AUDIO_CONTROL_SPECS.map(spec => [spec.key, spec.default]))
 );
 
+// Capture profiles decide what the browser does to the raw microphone signal
+// before the mixer. "voice" is the live broadcast default: browser echo
+// cancellation and noise suppression, mono, tuned for one talker. "music" is
+// for recordings where a speaker, choir or instruments share the room:
+// echo cancellation subtracts sustained tones the browser treats as echo and
+// speech noise suppression pumps and splatters instruments, which is what makes
+// a voice + instrument mix sound joined and muffled, so both are off and the
+// full band is kept, in stereo when the device offers it.
+export const CAPTURE_PROFILES = Object.freeze(["voice", "music"]);
+export function getMicAudioConstraints(profile) {
+  if (profile === "music") {
+    return {
+      autoGainControl: false,
+      echoCancellation: false,
+      noiseSuppression: false,
+      channelCount: { ideal: 2 },
+      sampleRate: { ideal: 48000 }
+    };
+  }
+  return {
+    autoGainControl: false,
+    echoCancellation: true,
+    noiseSuppression: true,
+    channelCount: 1
+  };
+}
+
+// Music capture runs gentler dynamics by default so the compressor stops
+// ironing every voice and instrument to the same loudness. These values only
+// replace controls the operator has not touched; an explicit mixer change still
+// wins. Auto voice level and the noise gate stay off in music mode whatever the
+// voice mixer says, because they pump and chop sustained instrument sound.
+export const MUSIC_CAPTURE_SETTINGS = Object.freeze({
+  highpass: 45,
+  threshold: -12,
+  ratio: 2,
+  knee: 6,
+  attack: 20,
+  release: 300,
+  limiterThreshold: -2,
+  limiterRelease: 120
+});
+export function resolveCaptureSettings(profile, settings) {
+  const requested = Object.assign({}, DEFAULT_AUDIO_SETTINGS, settings || {});
+  if (profile !== "music") return requested;
+  const resolved = Object.assign({}, requested);
+  Object.keys(MUSIC_CAPTURE_SETTINGS).forEach(key => {
+    if (Number(requested[key]) === Number(DEFAULT_AUDIO_SETTINGS[key])) resolved[key] = MUSIC_CAPTURE_SETTINGS[key];
+  });
+  resolved.autoVoiceLevel = 0;
+  resolved.noiseGate = 0;
+  return resolved;
+}
+
 export const AUDIO_PRESETS = Object.freeze({
   flat: { label: "Flat (default)", values: {} },
   voice: { label: "Clear voice", values: { highpass: 90, eq250: -3, eq500: -2, eq2000: 3, eq4000: 4, mid: 2, midFreq: 2800 } },
@@ -266,12 +320,11 @@ export function readLiveAudioPeerStats(report) {
 
 export async function createLiveAudioMicEngine(options) {
   const opts = options || {};
-  // Offline-only opt-in: force browser echo cancellation for the whole
-  // capture, even when the device constraint is over-constrained.
-  const forceEchoCancellation = opts.forceEchoCancellation === true;
-  // Offline-only: higher-quality capture (steady clock, 48 kHz, final peak
-  // limiter after the auto level). Live callers never set this.
-  const highQualityCapture = opts.highQualityCapture === true;
+  const captureProfile = opts.captureProfile === "music" ? "music" : "voice";
+  // Music capture is a recording path: steady clock, 48 kHz, full band, and a
+  // final peak limiter after the auto level. Live streaming alone keeps the
+  // lower-latency interactive defaults.
+  const highQualityCapture = opts.highQualityCapture === true || captureProfile === "music";
   if (!globalThis.navigator || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error("This browser does not support microphone access.");
   }
@@ -281,35 +334,27 @@ export async function createLiveAudioMicEngine(options) {
 
   let rawStream;
   try {
-    const audioConstraints = {
-      // Let the browser's own noise suppression and echo cancellation clean
-      // background voices before local audio processing. Auto gain stays off
-      // because the processing chain already runs a compressor.
-      autoGainControl: false,
-      echoCancellation: forceEchoCancellation ? { exact: true } : true,
-      noiseSuppression: true,
-      channelCount: 1
-    };
+    const audioConstraints = getMicAudioConstraints(captureProfile);
     if (opts.deviceId) audioConstraints.deviceId = { exact: opts.deviceId };
     rawStream = await navigator.mediaDevices.getUserMedia({
       audio: audioConstraints
     });
   } catch (error) {
-    if (!opts.deviceId && !forceEchoCancellation && error && (error.name === "OverconstrainedError" || error.name === "ConstraintNotSatisfiedError")) {
-      // Live-caller fallback kept exactly as before: plain { audio: true }
-      // when no device was requested. Never scoped to offline.
-      rawStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } else if (forceEchoCancellation && error && (error.name === "OverconstrainedError" || error.name === "ConstraintNotSatisfiedError")) {
-      // Offline-only opt-in fallback: request echo cancellation again
-      // without the exact device id so the offline recorder keeps it.
-      rawStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          autoGainControl: false,
-          echoCancellation: { exact: true },
-          noiseSuppression: true,
-          channelCount: 1
-        }
-      });
+    const overconstrained = error && (error.name === "OverconstrainedError" || error.name === "ConstraintNotSatisfiedError");
+    if (overconstrained) {
+      // Retry without the optional stereo / 48 kHz asks, then without the
+      // device, keeping the part that matters: the browser's speech DSP stays
+      // off in music mode so instruments are not eaten.
+      const relaxed = getMicAudioConstraints(captureProfile);
+      delete relaxed.channelCount;
+      delete relaxed.sampleRate;
+      if (opts.deviceId) relaxed.deviceId = { exact: opts.deviceId };
+      try {
+        rawStream = await navigator.mediaDevices.getUserMedia({ audio: relaxed });
+      } catch (secondError) {
+        if (captureProfile !== "music") throw secondError;
+        rawStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
     } else {
       throw new Error(error && error.name === "NotAllowedError"
         ? "Microphone permission was denied. Allow microphone access in your browser settings."
@@ -396,7 +441,9 @@ export async function createLiveAudioMicEngine(options) {
     let pitchNode = null;
     let pitchAvailable = false;
 
-    if (context.audioWorklet && typeof AudioWorkletNode === "function") {
+    // The pitch shifter is mono-only and resamples the stream, so it is only in
+    // the talker chain. Recordings keep the stereo/full-band path intact.
+    if (captureProfile === "voice" && context.audioWorklet && typeof AudioWorkletNode === "function") {
       try {
         await context.audioWorklet.addModule(new URL("./worklets/live-audio-pitch.js", import.meta.url));
         pitchNode = new AudioWorkletNode(context, "live-audio-pitch", {
@@ -504,8 +551,10 @@ export async function createLiveAudioMicEngine(options) {
       if (shouldRun && !autoTimer) autoTimer = setInterval(runAutoVoiceLevel, 300);
       if (!shouldRun && autoTimer) { clearInterval(autoTimer); autoTimer = null; }
     };
+    let lastSettings = resolveCaptureSettings(captureProfile, opts.settings);
     const setSettings = values => {
-      const settings = Object.assign({}, DEFAULT_AUDIO_SETTINGS, values || {});
+      const settings = resolveCaptureSettings(captureProfile, values);
+      lastSettings = settings;
       const now = context.currentTime;
       const ramp = (param, value) => param.setTargetAtTime(value, now, 0.025);
       ramp(nodes.highPass.frequency, clamp(settings.highpass, 20, 300));
@@ -544,9 +593,11 @@ export async function createLiveAudioMicEngine(options) {
       rawStream,
       analyser,
       context,
+      captureProfile,
       pitchAvailable,
       noiseInfo,
       setSettings,
+      getSettings() { return Object.assign({}, lastSettings); },
       waveform(buffer) {
         const samples = buffer || new Uint8Array(analyser.fftSize);
         analyser.getByteTimeDomainData(samples);
