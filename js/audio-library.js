@@ -1191,20 +1191,27 @@ function setupStandaloneSeraphPlayer() {
       backLabel: "Back to Audio Library"
     });
     startSeraphBannerRotation(box);
+    // Standalone pages have no app router, so this page has to mount the
+    // official embed itself; without it the stage renders empty.
+    try { mountSeraphFrame(box.querySelector("[data-seraph-frame-slot]")); } catch (_) {}
     openSlug = clean;
     root.hidden = true;
-    document.body.classList.add("audio-player-open");
+    // Same body state the app router sets, so the standalone page picks up the
+    // exact player stylesheet (stage height, deck spacing) instead of a bare div.
+    document.body.classList.add("audio-player-open", "audio-seraph-page-mode");
     if (track && track.title) document.title = track.title + " | C&S Bible Church";
     try { history.replaceState(null, "", location.pathname + location.search + "#player/" + encodeURIComponent(clean)); } catch (_) {}
     window.scrollTo(0, 0);
   };
 
   const close = () => {
+    // Park the host first so the embed never floats over the library.
+    try { parkSeraphFrame(); } catch (_) {}
     if (mount) mount.innerHTML = "";
     openSlug = "";
     root.hidden = false;
     if (root.style) root.style.display = "";
-    document.body.classList.remove("audio-player-open");
+    document.body.classList.remove("audio-player-open", "audio-seraph-page-mode");
     document.title = pageTitle;
     try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
     window.scrollTo(0, 0);

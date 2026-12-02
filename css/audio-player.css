@@ -496,6 +496,36 @@ body.audio-seraph-page-mode .app-shell {
   background: #15120d;
   box-shadow: none !important;
 }
+/* audio.html loads this stylesheet only, not live-audio.css, so the persistent
+   Seraph host and its slot need their geometry here too: without it the host
+   fell back to static flow and the embed landed below the fold at 300x150. */
+.seraph-frame-host {
+  position: fixed;
+  z-index: 30;
+  overflow: hidden;
+  background: #15120d;
+}
+.seraph-frame-host.is-parked {
+  top: auto !important;
+  left: auto !important;
+  right: 0;
+  bottom: 0;
+  width: 2px !important;
+  height: 2px !important;
+  opacity: 0;
+  pointer-events: none;
+}
+.seraph-frame-host iframe.audio-seraph-frame-iframe {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.audio-seraph-page .audio-seraph-frame-slot { display: block; width: 100%; height: 100%; }
 .audio-seraph-page .audio-seraph-hero { display: none !important; }
 /* Artwork in the embed's own dead space; never intercepts a tap meant for the
    player underneath it. Hidden on short screens so it cannot sit over the
