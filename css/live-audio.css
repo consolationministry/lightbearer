@@ -1181,3 +1181,248 @@ body.audio-seraph-page-mode .app-shell {
 @media (min-width: 900px) {
   .audio-seraph-page .audio-seraph-deck { padding: 18px max(24px, calc((100vw - 760px) / 2)) 22px; }
 }
+
+/* ===== v1.17.34: the app shell stays around both audio library pages ========
+   The Audio Library listing and the player used to hide .brand-header and
+   .bottom-nav, so a member who opened the library lost the menu they came from
+   and had no way out except the phone's back button. Both pages now keep the
+   real app shell: same header, same nine-item bottom nav, dark surfaces so they
+   read as part of the audio side of the app and never as a white strip on black.
+   Nothing here restructures the shell itself. */
+body.audio-library-mode .brand-header,
+body.audio-seraph-page-mode .brand-header {
+  display: flex !important;
+  border-bottom: 1px solid #16233a;
+  background: rgba(5, 10, 19, .94);
+  color: #f4f6ff;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+body.audio-library-mode .brand-header .brand-name,
+body.audio-seraph-page-mode .brand-header .brand-name { color: #f4f6ff; }
+body.audio-library-mode .brand-header .brand-subtitle,
+body.audio-seraph-page-mode .brand-header .brand-subtitle { color: #9fb0c8; }
+body.audio-library-mode .brand-header .header-icon-button,
+body.audio-seraph-page-mode .brand-header .header-icon-button { color: #dbe3f4; }
+body.audio-library-mode .brand-header .header-icon-button:hover,
+body.audio-seraph-page-mode .brand-header .header-icon-button:hover { color: #b9a7ff; background: rgba(132, 115, 255, .14); }
+body.audio-seraph-page-mode .brand-header {
+  border-bottom-color: #2a2318;
+  background: rgba(21, 18, 13, .95);
+}
+body.audio-seraph-page-mode .brand-header .brand-subtitle { color: #b8a889; }
+
+body.audio-library-mode .bottom-nav,
+body.audio-seraph-page-mode .bottom-nav {
+  display: grid !important;
+  border-top: 1px solid #16233a;
+  background: rgba(5, 10, 19, .96);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+body.audio-seraph-page-mode .bottom-nav { border-top-color: #2a2318; background: rgba(21, 18, 13, .96); }
+body.audio-library-mode .bottom-nav .nav-item,
+body.audio-seraph-page-mode .bottom-nav .nav-item { color: #8e9ab0; }
+body.audio-library-mode .bottom-nav .nav-item[aria-current="page"],
+body.audio-seraph-page-mode .bottom-nav .nav-item[aria-current="page"] { color: #c3b6ff; background: rgba(132, 115, 255, .16); }
+body.audio-seraph-page-mode .bottom-nav .nav-item[aria-current="page"] { color: #e8c779; background: rgba(232, 199, 121, .14); }
+body.audio-library-mode .main-content,
+body.audio-seraph-page-mode .main-content { padding: 0 !important; }
+body.audio-seraph-page-mode .app-shell { padding-bottom: 0 !important; background: #15120d !important; }
+
+/* One player, not two halves. The strip at the top is Seraph's own player; the
+   deck under it is our controls, on the same paper, with one hairline between
+   them. No second artwork, no fixed 46vh stage with a dead band under the embed. */
+body.audio-seraph-page-mode,
+body.audio-seraph-page-mode .app-shell,
+body.audio-seraph-page-mode .main-content { overflow: visible; }
+.audio-listener-page.audio-seraph-page,
+.audio-seraph-page.audio-seraph-stage {
+  height: auto !important;
+  min-height: calc(100dvh - 76px - 78px - env(safe-area-inset-bottom));
+  max-height: none !important;
+  overflow: visible !important;
+}
+.audio-seraph-page .audio-seraph-stage-frame {
+  position: relative;
+  flex: 0 0 auto !important;
+  width: 100%;
+  height: 206px;
+  min-height: 206px !important;
+  max-height: 206px !important;
+  background: #15120d;
+  overflow: hidden;
+}
+.audio-seraph-page .audio-seraph-frame-slot { display: block; width: 100%; height: 100%; }
+.audio-seraph-page .audio-seraph-deck {
+  flex: 1 1 auto !important;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid #322a1d;
+  background: linear-gradient(180deg, #1a150e 0%, #15120d 46%);
+}
+.audio-seraph-page .audio-seraph-deck-meta { margin-top: 5px !important; }
+.audio-seraph-page .audio-seraph-modes { margin-top: 14px !important; }
+.audio-seraph-page .audio-seraph-actions { margin-top: 14px; }
+.audio-seraph-page .audio-seraph-credit { margin-top: auto !important; padding-top: 16px; }
+
+/* The Seraph player is a cross-origin document: it owns an <iframe> that cannot
+   be re-parented without reloading it, and a reload is exactly what stopped the
+   sound whenever a member left the player page. So the iframe lives in one host
+   outside #main and the host is parked over the slot while the player page is
+   open, then shrunk to a corner (still rendered, still playing) when they go
+   elsewhere. It is never destroyed by a re-render. */
+.seraph-frame-host {
+  position: fixed;
+  z-index: 30;
+  overflow: hidden;
+  border-radius: 0;
+  background: #15120d;
+}
+.seraph-frame-host iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #15120d;
+}
+.seraph-frame-host.is-parked {
+  top: auto !important;
+  left: auto !important;
+  right: 0;
+  bottom: 0;
+  width: 2px !important;
+  height: 2px !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Mini player: the way back to the sound after leaving the player page. */
+.now-playing-bar {
+  position: fixed;
+  z-index: 11;
+  right: 10px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(calc(100% - 20px), 520px);
+  margin: 0 auto;
+  padding: 9px 10px;
+  border: 1px solid #2b2418;
+  border-radius: 16px;
+  color: #f8efdc;
+  background: rgba(24, 20, 14, .97);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, .5);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.now-playing-bar-art { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 11px; color: #15120d; background: linear-gradient(140deg, #e8c779, #b99a4e); }
+.now-playing-bar-art svg { width: 20px; height: 20px; }
+.now-playing-bar-copy { display: grid; flex: 1 1 auto; min-width: 0; gap: 1px; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.now-playing-bar-copy strong { overflow: hidden; font-size: .84rem; font-weight: 700; line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
+.now-playing-bar-copy small { color: #b8a889; font-size: .7rem; }
+.now-playing-bar-close { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 50%; color: #f8efdc; background: rgba(255, 255, 255, .08); cursor: pointer; }
+.now-playing-bar-close svg { width: 18px; height: 18px; }
+@media (max-height: 700px) {
+  .audio-seraph-page .audio-seraph-stage-frame { height: 178px; min-height: 178px !important; max-height: 178px !important; }
+}
+@media (min-width: 900px) {
+  .audio-seraph-page .audio-seraph-deck { padding: 18px max(24px, calc((100vw - 760px) / 2)) 22px; }
+}
+
+/* == v1.17.34: parked player host + now playing bar == */
+.seraph-frame-host {
+  position: fixed;
+  z-index: 60;
+  overflow: hidden;
+  background: #15120d;
+  transition: opacity .16s ease;
+}
+.seraph-frame-host.is-parked {
+  left: -1000px !important;
+  top: -1000px !important;
+  width: 2px !important;
+  height: 2px !important;
+  opacity: 0;
+  pointer-events: none;
+}
+.seraph-frame-host iframe { display: block; width: 100%; height: 100%; border: 0; background: #15120d; }
+
+body.audio-seraph-page-mode .app-shell { padding-bottom: 0 !important; }
+body.audio-seraph-page-mode .main-content { padding: 0 !important; }
+body.audio-seraph-page-mode .audio-seraph-page {
+  height: auto !important;
+  min-height: calc(100dvh - 74px - 78px);
+  max-height: none !important;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+body.audio-seraph-page-mode .audio-seraph-stage-frame {
+  flex: 0 0 auto;
+  height: 214px;
+  min-height: 214px;
+  max-height: 214px;
+  position: relative;
+  background: #15120d;
+}
+body.audio-seraph-page-mode .audio-seraph-frame-slot { display: block; width: 100%; height: 100%; }
+body.audio-seraph-page-mode .audio-seraph-deck {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #322a1d;
+  background: linear-gradient(180deg, #1b160f 0%, #15120d 45%);
+  margin-top: 0;
+}
+body.audio-seraph-page-mode .audio-seraph-credit { margin-top: auto; padding-top: 14px; }
+
+.now-playing-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid #33291c;
+  border-radius: 16px;
+  background: rgba(24, 20, 14, .96);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.now-playing-bar[hidden] { display: none !important; }
+.now-playing-pulse {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #f0b64a; flex: 0 0 auto;
+  box-shadow: 0 0 0 4px rgba(240, 182, 74, .16);
+  animation: nowPlayingPulse 1.8s ease-in-out infinite;
+}
+@keyframes nowPlayingPulse { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+.now-playing-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.now-playing-title { color: #f6efe2; font-size: 13px; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now-playing-sub { color: #a99a83; font-size: 11px; }
+.now-playing-open {
+  flex: 0 0 auto;
+  border: 0; border-radius: 10px;
+  padding: 7px 12px;
+  background: #f0b64a; color: #241a08;
+  font: inherit; font-size: 12px; font-weight: 800;
+}
+.now-playing-stop {
+  flex: 0 0 auto;
+  border: 1px solid #3c3223; border-radius: 50%;
+  width: 30px; height: 30px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: #c9bca5;
+}
+.now-playing-stop svg { width: 13px; height: 13px; }
+body.has-now-playing-bar .main-content { padding-bottom: 82px; }

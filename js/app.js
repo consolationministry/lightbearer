@@ -46,7 +46,7 @@ import {
   toggleAudioPlayback
 } from "./live-audio-player.js";
 import { renderAudioLibraryPage, renderLiveAudioListener, renderLiveAudioPage, updateLiveAudioListener } from "./live-audio-views.js";
-import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, startSeraphBannerRotation, getSeraphPlayTrack, fetchTrack, getSharedCatalogTrack, getSharedCatalog, readSeraphPlayMode, writeSeraphPlayMode, seraphStepIndex, seraphSlugAt, SERAPH_PLAY_MODES } from "./audio-library.js";
+import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, startSeraphBannerRotation, getSeraphPlayTrack, fetchTrack, getSharedCatalogTrack, getSharedCatalog, readSeraphPlayMode, writeSeraphPlayMode, seraphStepIndex, seraphSlugAt, SERAPH_PLAY_MODES, mountSeraphFrame, parkSeraphFrame, stopSeraphFrame, getSeraphFrameTrack } from "./audio-library.js";
 import { fetchLibraryBooks, fetchBookPages, fetchPageSocial, likeBookPage, commentOnBookPage } from "./library-data.js";
 
 const splashStartedAt = Date.now();
@@ -105,7 +105,7 @@ function lookupSeraphPlayerTrack(slug) {
   return null;
 }
 let seraphEmbeddedRoot = null;
-const state = { hymns: [], publicContent: null, selectedSeraphTrackSlug: "", programmeInteractions: {}, programmeInteractionsAvailable: null, programmeVotesAvailable: null, programmeVotePending: {}, programmeDescriptionsExpanded: {}, programmeSelectedId: null, programmeCategoryFilter: "", serviceSelectedId: null, serviceAimId: null, liveAudioData: emptyLiveAudioData(), savedLiveAudioPrograms: getSavedLiveAudioPrograms(), savingLiveAudioIds: new Set(), liveAudioPlaybackUrl: "", liveAudioOfflinePlayback: false, seraphLibraryQuery: "", seraphPlayerReturnView: "listen", liveAudioOpenToken: 0, liveAudioLoading: false, liveAudioError: "", liveAudioJoinError: null, liveAudioQuery: "", liveAudioCategory: "", liveAudioProgramme: "", selectedLiveAudioProgramId: null, liveAudioStartedAt: null, liveAudioTimer: null, liveAudioPollTimer: null, liveAudioSegmentPollTimer: null, liveAudioSegmentRequest: false, liveAudioSegmentRequestToken: 0, liveAudioRequestToken: 0, liveAudioConnectToken: 0, liveAudioListener: null, liveAudioConnecting: false, liveAudioConnectionStatus: "", liveAudioStatusCode: "", liveAudioBroadcastOffline: false, liveAudioHasConnected: false, liveAudioCountRecorded: false, liveAudioEnding: false, liveAudioEndingTimer: null, liveAudioConnectWatchdog: null, liveAudioBurstSub: null, liveAudioBurstProgramId: "", liveAudioListenEventId: "", view: "home", readerReturnView: "home",    libraryBooks: [], libraryLoaded: false, bookDisclaimerVisible: false, bookDisclaimerTimer: null, bookId: null,bookPages: [], bookPagesLoaded: false, bookPageIndex: 0, bookPageSocial: null, bookPageLikedMap: {}, selectedNumber: null, query: "", category: "", searchOpen: false, settings: getSettings(), toastTimer: null };
+const state = { hymns: [], publicContent: null, selectedSeraphTrackSlug: "", seraphNowPlaying: null, programmeInteractions: {}, programmeInteractionsAvailable: null, programmeVotesAvailable: null, programmeVotePending: {}, programmeDescriptionsExpanded: {}, programmeSelectedId: null, programmeCategoryFilter: "", serviceSelectedId: null, serviceAimId: null, liveAudioData: emptyLiveAudioData(), savedLiveAudioPrograms: getSavedLiveAudioPrograms(), savingLiveAudioIds: new Set(), liveAudioPlaybackUrl: "", liveAudioOfflinePlayback: false, seraphLibraryQuery: "", seraphPlayerReturnView: "listen", liveAudioOpenToken: 0, liveAudioLoading: false, liveAudioError: "", liveAudioJoinError: null, liveAudioQuery: "", liveAudioCategory: "", liveAudioProgramme: "", selectedLiveAudioProgramId: null, liveAudioStartedAt: null, liveAudioTimer: null, liveAudioPollTimer: null, liveAudioSegmentPollTimer: null, liveAudioSegmentRequest: false, liveAudioSegmentRequestToken: 0, liveAudioRequestToken: 0, liveAudioConnectToken: 0, liveAudioListener: null, liveAudioConnecting: false, liveAudioConnectionStatus: "", liveAudioStatusCode: "", liveAudioBroadcastOffline: false, liveAudioHasConnected: false, liveAudioCountRecorded: false, liveAudioEnding: false, liveAudioEndingTimer: null, liveAudioConnectWatchdog: null, liveAudioBurstSub: null, liveAudioBurstProgramId: "", liveAudioListenEventId: "", view: "home", readerReturnView: "home",    libraryBooks: [], libraryLoaded: false, bookDisclaimerVisible: false, bookDisclaimerTimer: null, bookId: null,bookPages: [], bookPagesLoaded: false, bookPageIndex: 0, bookPageSocial: null, bookPageLikedMap: {}, selectedNumber: null, query: "", category: "", searchOpen: false, settings: getSettings(), toastTimer: null };
 
 try { state.query = localStorage.getItem("lightbearer-search") || ""; state.searchOpen = Boolean(state.query); } catch (error) {}
 
@@ -171,6 +171,174 @@ function applyPreferences() {
   document.documentElement.style.setProperty("--purple-soft", colors.soft);
   document.documentElement.style.setProperty("--hymn-size", state.settings.fontSize + "px");
   document.documentElement.style.fontSize = (state.settings.fontSize * 16 / 21) + "px";
+}
+
+// ------- Now playing bar -----------------------------------------------------
+// Shown when a Seraph track is still playing but the member has walked off the
+// player page. It does not own the audio: it only points back at the parked
+// Seraph document, so opening it again never restarts the track.
+let nowPlayingBar = null;
+
+function syncSeraphNowPlaying() {
+  if (!nowPlayingBar) {
+    nowPlayingBar = document.createElement("div");
+    nowPlayingBar.className = "now-playing-bar";
+    nowPlayingBar.setAttribute("data-now-playing-bar", "");
+    nowPlayingBar.hidden = true;
+    document.body.appendChild(nowPlayingBar);
+  }
+  const track = state.seraphNowPlaying;
+  const show = Boolean(track && !state.selectedSeraphTrackSlug);
+  nowPlayingBar.hidden = !show;
+  document.body.classList.toggle("has-now-playing-bar", show);
+  if (!show) return;
+  nowPlayingBar.innerHTML = '<span class="now-playing-pulse" aria-hidden="true"></span>' +
+    '<span class="now-playing-copy"><span class="now-playing-title">' + escapeHtml(track.title) + '</span><span class="now-playing-sub">Seraph Media \u00b7 still playing</span></span>' +
+    '<button class="now-playing-open" type="button" data-action="open-now-playing">Open</button>' +
+    '<button class="now-playing-stop" type="button" data-action="stop-now-playing" aria-label="Stop the audio">' + icon("close") + '</button>';
+}
+
+function openSeraphNowPlaying() {
+  const track = state.seraphNowPlaying;
+  if (!track) return;
+  state.seraphPlayerReturnView = state.view === "listen" ? "listen" : "audio-library";
+  state.view = state.seraphPlayerReturnView;
+  seraphPlayerSlug = String(track.slug);
+  state.selectedSeraphTrackSlug = String(track.slug);
+  render();
+  window.scrollTo(0, 0);
+}
+
+function stopSeraphNowPlaying() {
+  try { stopSeraphFrame(); } catch (_) {}
+  state.seraphNowPlaying = null;
+  syncSeraphNowPlaying();
+  showToast("Playback stopped.");
+}
+
+// ------- Hardware back -------------------------------------------------------
+// The app used to leave the platform back button to the WebView, which either
+// closed Lightbearer or did nothing, because only the hymn reader ever pushed a
+// history entry. These routes keep the stack the member actually walked, and
+// both the browser's popstate and Capacitor's backButton event unwind it.
+const navRoutes = [];
+let handlingPopState = false;
+
+function snapshotRoute() {
+  return {
+    view: state.view,
+    seraph: state.selectedSeraphTrackSlug || "",
+    live: state.selectedLiveAudioProgramId || null,
+    hymn: state.selectedNumber || null,
+    book: state.bookId || null,
+    bookPage: state.bookPageIndex || 0
+  };
+}
+
+function routeKey(route) {
+  return [route.view, route.seraph, route.live, route.hymn, route.book].join("|");
+}
+
+function pushRoute() {
+  const route = snapshotRoute();
+  const last = navRoutes[navRoutes.length - 1];
+  if (last && routeKey(last) === routeKey(route)) return;
+  navRoutes.push(route);
+  if (navRoutes.length > 40) navRoutes.shift();
+}
+
+function restoreRoute(route) {
+  if (!route) return;
+  state.selectedLiveAudioProgramId = route.live || null;
+  state.selectedSeraphTrackSlug = route.seraph || "";
+  seraphPlayerSlug = route.seraph || "";
+  if (route.view === "reader" && route.hymn) state.selectedNumber = route.hymn;
+  if (route.view === "book") {
+    state.bookId = route.book || state.bookId;
+    state.bookPageIndex = route.bookPage || 0;
+  }
+  state.view = route.view;
+  if (route.view === "reader") state.readerReturnView = "recent";
+  render();
+  window.scrollTo(0, 0);
+}
+
+// Walks back one step. Returns false only when there is nowhere left to go,
+// which is the moment the platform back button is allowed to close the app.
+function goBackOneStep() {
+  if (state.view === "listen" && state.selectedLiveAudioProgramId) {
+    leaveLiveAudioProgram();
+    return true;
+  }
+  if (state.selectedSeraphTrackSlug) {
+    const backTo = state.seraphPlayerReturnView === "audio-library" ? "audio-library" : "listen";
+    state.selectedSeraphTrackSlug = "";
+    seraphPlayerSlug = "";
+    state.view = backTo;
+    render();
+    window.scrollTo(0, 0);
+    return true;
+  }
+  if (state.view === "reader") {
+    state.view = state.readerReturnView || "recent";
+    render();
+    window.scrollTo(0, 0);
+    return true;
+  }
+  if (state.view === "book" && (state.bookPageIndex || 0) > 0) {
+    state.bookPageIndex = Math.max(0, (state.bookPageIndex || 0) - 1);
+    render();
+    window.scrollTo(0, 0);
+    return true;
+  }
+  if (navRoutes.length) {
+    restoreRoute(navRoutes.pop());
+    return true;
+  }
+  if (state.view !== "home") {
+    state.view = "home";
+    state.searchOpen = false;
+    render();
+    window.scrollTo(0, 0);
+    return true;
+  }
+  return false;
+}
+
+function handleHardwareBack() {
+  let handled = false;
+  try { handled = goBackOneStep(); } catch (_) { handled = false; }
+  if (handled) {
+    // Keep one guard entry so the next back press is ours again instead of
+    // dropping the WebView out of the app.
+    try { if (window.history && window.history.pushState) window.history.pushState({ lbGuard: true }, "", window.location.href); } catch (_) {}
+  }
+  return handled;
+}
+
+function installHardwareBack() {
+  try {
+    if (window.history && window.history.replaceState && !window.history.state) {
+      window.history.replaceState({ lbRoot: true }, "", window.location.href);
+    }
+  } catch (_) {}
+  window.addEventListener("popstate", function () {
+    if (handlingPopState) return;
+    handlingPopState = true;
+    try { handleHardwareBack(); } finally { handlingPopState = false; }
+  });
+  // Capacitor's Android back button. Imported lazily so the plain web build
+  // never pulls the plugin in; on the web this resolves to a stub and the
+  // popstate listener above does the work.
+  import("@capacitor/app").then(function (mod) {
+    const App = mod && mod.App;
+    if (!App || typeof App.addListener !== "function") return;
+    App.addListener("backButton", function () {
+      if (!handleHardwareBack()) {
+        try { App.exitApp(); } catch (_) {}
+      }
+    });
+  }).catch(function () {});
 }
 
 function renderHeader() {
@@ -996,10 +1164,24 @@ function render() {
     main.innerHTML = renderSeraphPlayerPage({ track, trackSlug: slug, loaded, total, backLabel: state.seraphPlayerReturnView === "audio-library" ? "Back to Audio Library" : "Back to Listen" });
     try { startSeraphBannerRotation(main); } catch (_) {}
     document.body.classList.add("audio-seraph-page-mode");
+    document.body.classList.remove("audio-library-mode");
+    // The player page is still a page of the app: it keeps the brand header and
+    // the nine-item bottom nav so a member can leave it the way they arrived.
+    applyPreferences();
+    renderHeader();
     renderNav();
+    // The sound lives in a host outside #main, so re-rendering this page (mode
+    // change, Next, a catalog refresh) never reloads Seraph's document and
+    // never cuts the track.
+    try { mountSeraphFrame(main.querySelector("[data-seraph-frame-slot]")); } catch (_) {}
+    state.seraphNowPlaying = { slug: slug, title: (track && track.title) || slug };
+    syncSeraphNowPlaying();
     document.title = "Player \u00b7 C&S Bible Church Hymnal";
     return;
   }
+  // Any other page: the Seraph document keeps playing from its parked host.
+  try { parkSeraphFrame(); } catch (_) {}
+  syncSeraphNowPlaying();
   if (state.view === "listen" && state.selectedLiveAudioProgramId && main.querySelector("[data-live-listener-program]") && !state.liveAudioOpening) {
     const data = getLiveAudioViewData();
     const updated = updateLiveAudioListener(main, Object.assign({}, data, { error: state.liveAudioError }), state.selectedLiveAudioProgramId, {
@@ -1163,16 +1345,8 @@ function saveCurrentSettings() {
   showToast(result.persisted ? "Settings saved on this device." : "Settings changed for now, but browser storage is unavailable.");
 }
 
-window.addEventListener("popstate", function () {
-  if (state.view === "listen" && state.selectedLiveAudioProgramId) {
-    leaveLiveAudioProgram();
-    return;
-  }
-  if (state.view !== "reader") return;
-  state.view = state.readerReturnView;
-  render();
-  window.scrollTo(0, 0);
-});
+// Back navigation (browser popstate and Android's hardware back button) is
+// wired once in installHardwareBack(), called from boot().
 
 function leaveLiveAudioProgram() {
   state.liveAudioOpenToken += 1;
@@ -1190,10 +1364,10 @@ function leaveLiveAudioProgram() {
 function openHymn(number) {
   const hymn = state.hymns.find(function (item) { return item.hymn_number === Number(number); });
   if (!hymn) return;
+  pushRoute();
   state.readerReturnView = state.view === "reader" ? state.readerReturnView : state.view;
   state.selectedNumber = hymn.hymn_number;
   state.view = "reader";
-  if (window.history && window.history.pushState) window.history.pushState({ hymnReader: true }, "", window.location.href);
   const persisted = addRecent(hymn.hymn_number);
   render();
   window.scrollTo(0, 0);
@@ -1203,6 +1377,7 @@ function openHymn(number) {
 
 function navigate(view, category) {
   if (!["home", "listen", "audio-library", "programs", "services", "recent", "settings", "library", "book"].includes(view)) return;
+  if (view !== state.view || state.selectedSeraphTrackSlug || state.selectedLiveAudioProgramId) pushRoute();
   if (state.view === "listen" && (view !== "listen" || state.selectedLiveAudioProgramId)) {
     state.liveAudioOpenToken += 1;
     main.querySelectorAll("[data-audio-player]").forEach(stopAudioPlayer);
@@ -1941,6 +2116,7 @@ window.addEventListener("online", function () {
 try {
   const _openSeraphPlayer = (slug) => {
     if (!slug) return;
+    pushRoute();
     state.seraphPlayerReturnView = state.view === "audio-library" ? "audio-library" : "listen";
     seraphPlayerSlug = String(slug);
     state.view = state.seraphPlayerReturnView;
@@ -1961,6 +2137,8 @@ document.addEventListener("click", function (event) {
   }
   const action = target.dataset.action;
   if (action === "dismiss-update") updateDialog.close();
+  else if (action === "open-now-playing") openSeraphNowPlaying();
+  else if (action === "stop-now-playing") stopSeraphNowPlaying();
   else if (action === "install-update") installAvailableUpdate();
   else if (action === "save-settings") saveCurrentSettings();
   else if (action === "navigate") navigate(target.dataset.view, target.dataset.category);
@@ -2260,6 +2438,7 @@ async function openProgrammeFromLink() {
 }
 
 async function boot() {
+  installHardwareBack();
   try {
     const results = await Promise.all([getAllHymns(), getMemberContent()]);
     state.hymns = results[0];

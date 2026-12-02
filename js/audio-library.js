@@ -680,9 +680,6 @@ export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 
   const nextLabel = mode === "repeat-one" ? "Replay" : "Next";
   const likes = readSeraphLikes();
   const liked = likes.indexOf(String(t.slug)) >= 0;
-  const art = t.image_url
-    ? '<div class="audio-seraph-hero" aria-hidden="true"><img src="' + escapeHtml(t.image_url) + '" alt="" loading="eager" referrerpolicy="no-referrer"></div>'
-    : "";
   const meta = [t.artist, t.duration].filter(Boolean)
     .map(function (value) { return escapeHtml(String(value)); }).join(" \u00b7 ");
 
@@ -708,9 +705,7 @@ export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 
       '<a class="audio-seraph-topbar-link" href="' + escapeHtml(t.url || "https://www.seraphmedia.com.ng/") + '" target="_blank" rel="noopener noreferrer">Open on Seraph</a>' +
     '</div>' +
     '<div class="audio-seraph-stage-frame">' +
-      '<iframe class="audio-seraph-frame-iframe" title="' + escapeHtml(t.title) + ' - Seraph Media player" src="' + escapeHtml(t.embed_url) + '"' +
-      ' allow="autoplay; encrypted-media; fullscreen" allowfullscreen loading="eager" referrerpolicy="no-referrer"></iframe>' +
-      art +
+      '<div class="audio-seraph-frame-slot" data-seraph-frame-slot data-seraph-embed="' + escapeHtml(t.embed_url) + '" data-seraph-title="' + escapeHtml(t.title) + '"></div>' +
     '</div>' +
     '<div class="audio-seraph-deck">' +
       '<p class="audio-seraph-deck-title">' + escapeHtml(t.title) + '</p>' +
@@ -725,10 +720,108 @@ export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 
           (mode === "repeat-one" ? replayIcon : nextIcon) + '<span>' + nextLabel + '</span></button>' +
         '<button type="button" class="audio-seraph-action audio-seraph-action-share" data-action="seraph-share" data-slug="' + escapeHtml(t.slug) + '" data-url="' + escapeHtml(t.url || "https://www.seraphmedia.com.ng/") + '" data-title="' + escapeHtml(t.title) + '" aria-label="Share this track">' + shareIcon + '</button>' +
       '</div>' +
-      '<p class="audio-seraph-note">Sound plays in Seraph Media\u2019s own player above. It reports no track-end event, so these modes set what Next plays.</p>' +
       '<p class="audio-seraph-credit">Audio courtesy of <a href="https://www.seraphmedia.com.ng/" target="_blank" rel="noopener noreferrer">Seraph Media</a>. Used with permission.</p>' +
     '</div>' +
   '</section>';
+}
+
+// ------- Persistent Seraph player frame -------------------------------------
+// The Seraph player is a cross-origin iframe document: our page cannot reach
+// into it, cannot read its media session, and cannot reparent it without the
+// browser tearing the document down and reloading it. A reload is precisely
+// what silenced the track whenever the player page was re-rendered or the
+// member walked to another page. So the iframe is created once inside one host
+// element that lives directly under <body>, outside #main. The host is parked
+// over the player page's slot while that page is open and shrunk into the
+// corner (still rendered, still playing) when the member moves elsewhere.
+let seraphFrameHost = null;
+let seraphFrameSlot = null;
+let seraphFrameEmbed = "";
+let seraphFrameTrack = null;
+let seraphFrameSyncTimer = 0;
+
+function seraphFrameEnsureHost() {
+  if (seraphFrameHost && seraphFrameHost.isConnected) return seraphFrameHost;
+  const host = document.createElement("div");
+  host.className = "seraph-frame-host is-parked";
+  host.setAttribute("data-seraph-frame-host", "");
+  document.body.appendChild(host);
+  seraphFrameHost = host;
+  window.addEventListener("resize", seraphFramePlace);
+  window.addEventListener("scroll", seraphFramePlace, { passive: true });
+  document.addEventListener("visibilitychange", seraphFramePlace);
+  return host;
+}
+
+function seraphFramePlace() {
+  if (!seraphFrameHost || !seraphFrameHost.isConnected) return;
+  const slot = seraphFrameSlot;
+  if (!slot || !slot.isConnected || seraphFrameHost.classList.contains("is-parked")) return;
+  const rect = slot.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const style = seraphFrameHost.style;
+  style.top = Math.round(rect.top) + "px";
+  style.left = Math.round(rect.left) + "px";
+  style.width = Math.round(rect.width) + "px";
+  style.height = Math.round(rect.height) + "px";
+  style.right = "auto";
+  style.bottom = "auto";
+}
+
+export function mountSeraphFrame(slot) {
+  if (!slot) return;
+  const embed = slot.getAttribute("data-seraph-embed") || "";
+  if (!embed) return;
+  const title = slot.getAttribute("data-seraph-title") || "Seraph Media player";
+  const host = seraphFrameEnsureHost();
+  let frame = host.querySelector("iframe");
+  if (!frame || seraphFrameEmbed !== embed) {
+    // A different track genuinely needs a new document; the same track must
+    // never be reloaded just because the page re-rendered.
+    const next = document.createElement("iframe");
+    next.className = "audio-seraph-frame-iframe";
+    next.title = title + " - Seraph Media player";
+    next.setAttribute("allow", "autoplay; encrypted-media; fullscreen");
+    next.setAttribute("allowfullscreen", "");
+    next.setAttribute("referrerpolicy", "no-referrer");
+    next.src = embed;
+    if (frame && frame.parentNode) frame.parentNode.removeChild(frame);
+    host.appendChild(next);
+    seraphFrameEmbed = embed;
+  } else {
+    frame.title = title + " - Seraph Media player";
+  }
+  seraphFrameTrack = { embedUrl: embed, title: title };
+  seraphFrameSlot = slot;
+  host.classList.remove("is-parked");
+  seraphFramePlace();
+  // Header, nav and safe-area heights settle a frame or two after the render,
+  // so re-measure briefly instead of trusting the first rect.
+  if (seraphFrameSyncTimer) clearInterval(seraphFrameSyncTimer);
+  let ticks = 0;
+  seraphFrameSyncTimer = setInterval(function () {
+    seraphFramePlace();
+    ticks += 1;
+    if (ticks > 12 || !slot.isConnected) { clearInterval(seraphFrameSyncTimer); seraphFrameSyncTimer = 0; }
+  }, 120);
+}
+
+export function parkSeraphFrame() {
+  if (!seraphFrameHost || !seraphFrameHost.isConnected) return;
+  seraphFrameSlot = null;
+  seraphFrameHost.classList.add("is-parked");
+  if (seraphFrameSyncTimer) { clearInterval(seraphFrameSyncTimer); seraphFrameSyncTimer = 0; }
+}
+
+export function stopSeraphFrame() {
+  parkSeraphFrame();
+  if (seraphFrameHost && seraphFrameHost.isConnected) seraphFrameHost.replaceChildren();
+  seraphFrameEmbed = "";
+  seraphFrameTrack = null;
+}
+
+export function getSeraphFrameTrack() {
+  return seraphFrameTrack ? { embedUrl: seraphFrameTrack.embedUrl, title: seraphFrameTrack.title } : null;
 }
 
 // Rotates the player banner every few seconds. Safe to call after every render.
