@@ -1015,10 +1015,13 @@ function render() {
     }
   }
 
-  document.body.classList.toggle("audio-library-mode", state.view === "listen" && !state.selectedLiveAudioProgramId);
+  // the Audio Library is its own view ("audio-library"), so it needs the same
+  // dark full-bleed shell as the Listen page; without the view in this test the
+  // white brand header and light page background stayed on top of the dark grid
+  const darkAudioView = state.view === "listen" || state.view === "audio-library";
+  document.body.classList.toggle("audio-library-mode", darkAudioView && !state.selectedLiveAudioProgramId && !state.selectedSeraphTrackSlug);
   document.body.classList.toggle("audio-listener-mode", state.view === "listen" && Boolean(state.selectedLiveAudioProgramId));
-  document.body.classList.toggle("audio-library-mode", state.view === "listen" && !state.selectedLiveAudioProgramId && !state.selectedSeraphTrackSlug);
-  if (state.selectedSeraphTrackSlug) document.body.classList.remove("audio-seraph-page-mode");
+  document.body.classList.toggle("audio-seraph-page-mode", darkAudioView && Boolean(state.selectedSeraphTrackSlug) && !state.selectedLiveAudioProgramId);
   applyPreferences();
   renderHeader();
   if (state.view === "listen" && state.selectedLiveAudioProgramId &&

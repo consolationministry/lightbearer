@@ -1,4 +1,4 @@
-export const APP_VERSION = "1.17.28";
+export const APP_VERSION = "1.17.29";
 export const ANDROID_RELEASES_API = "https://api.github.com/repos/consolationministry/lightbearer/releases";
 export const ANDROID_LATEST_APK_URL = "https://github.com/consolationministry/lightbearer/releases/latest/download/cns-lightbearer-android.apk";
 // Member Android build asset name as published by the release workflow.
