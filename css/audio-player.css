@@ -755,3 +755,81 @@ body.audio-seraph-page-mode .app-shell {
    46vh cap while the Seraph iframe only needed 240px, leaving a dark hole
    between the player and the deck. Pin it to its own size. */
 .audio-seraph-page .audio-seraph-stage-frame { flex: 0 0 auto; }
+
+
+/* Layout pass: the stage takes the screen, the title sits right under the
+   player, and the mode strip plus like/next/share live at the bottom of the
+   page. Before this the controls floated in the middle with dead space above
+   and below them on a phone. */
+.audio-seraph-page .audio-seraph-deck {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0;
+  justify-content: flex-start;
+  gap: 0 !important;
+}
+.audio-seraph-page .audio-seraph-deck-head {
+  flex: 0 0 auto;
+  padding-bottom: 4px;
+}
+.audio-seraph-page .audio-seraph-deck-lower {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 14px;
+}
+.audio-seraph-page .audio-seraph-deck-lower .audio-seraph-mode-hint { margin: 0 !important; }
+.audio-seraph-page .audio-seraph-deck-lower .audio-seraph-actions { margin-top: 2px; }
+.audio-seraph-page .audio-seraph-deck-lower .audio-seraph-credit { margin: 6px 0 0 !important; }
+/* Never let the bottom controls hide under a phone's home bar. */
+.audio-seraph-page .audio-seraph-deck {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Give the leftover screen to the player, not to a dead gap. The stage flexes
+   to fill everything the deck does not need, the embed stretches with it, and
+   the deck stays content-height so the mode strip and like/next/share sit
+   right at the bottom with the title just under the player. */
+.audio-seraph-page .audio-seraph-stage-frame {
+  flex: 0 0 auto !important;
+  height: 360px !important;
+  min-height: 300px;
+  max-height: 400px !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+/* The persistent host rule (.seraph-frame-host iframe...) forces height 100%;
+   this beats it so the embed keeps its own card proportions and sits centred
+   in the stage instead of top-anchored over a tall dark block. */
+/* Seraph's embed card is about 330px tall and does not stretch, so a
+   full-height stage just left a blank band under it. Cap the panel so it hugs
+   the card, and let the page breathe between the title and the bottom
+   controls. */
+iframe.audio-seraph-frame-iframe.audio-seraph-frame-iframe {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: 360px !important;
+  min-height: 300px !important;
+  max-height: 400px !important;
+}
+.audio-seraph-page .audio-seraph-deck { flex: 0 0 auto !important; }
+
+/* Final stacking: panel at the top, title right under it, then the leftover
+   space, then the mode strip and like/next/share pinned at the bottom. */
+.audio-seraph-page.audio-seraph-stage .audio-seraph-deck {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  justify-content: flex-start !important;
+}
+.audio-seraph-page.audio-seraph-stage .audio-seraph-deck-lower {
+  margin-top: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  padding-top: 12px !important;
+}

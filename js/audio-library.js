@@ -708,8 +708,14 @@ export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 
       '<div class="audio-seraph-frame-slot" data-seraph-frame-slot data-seraph-embed="' + escapeHtml(t.embed_url) + '" data-seraph-title="' + escapeHtml(t.title) + '"></div>' +
     '</div>' +
     '<div class="audio-seraph-deck">' +
-      '<p class="audio-seraph-deck-title">' + escapeHtml(t.title) + '</p>' +
-      (meta ? '<p class="audio-seraph-deck-meta">' + meta + '</p>' : '') +
+      '<div class="audio-seraph-deck-head">' +
+        '<p class="audio-seraph-deck-title">' + escapeHtml(t.title) + '</p>' +
+        (meta ? '<p class="audio-seraph-deck-meta">' + meta + '</p>' : '') +
+      '</div>' +
+      // The mode strip and the like/next/share row sit at the bottom of the
+      // page, under the player, so the stage above gets the screen and the
+      // controls land within thumb reach instead of floating mid-page.
+      '<div class="audio-seraph-deck-lower">' +
       '<div class="audio-seraph-modes" role="group" aria-label="Playback mode">' + modes + '</div>' +
       '<p class="audio-seraph-mode-hint" data-seraph-mode-hint>' + escapeHtml(modeHint) + '</p>' +
       '<div class="audio-seraph-actions">' +
@@ -721,6 +727,7 @@ export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 
         '<button type="button" class="audio-seraph-action audio-seraph-action-share" data-action="seraph-share" data-slug="' + escapeHtml(t.slug) + '" data-url="' + escapeHtml(t.url || "https://www.seraphmedia.com.ng/") + '" data-title="' + escapeHtml(t.title) + '" aria-label="Share this track">' + shareIcon + '</button>' +
       '</div>' +
       '<p class="audio-seraph-credit">Audio courtesy of <a href="https://www.seraphmedia.com.ng/" target="_blank" rel="noopener noreferrer">Seraph Media</a>. Used with permission.</p>' +
+      '</div>' +
     '</div>' +
   '</section>';
 }
