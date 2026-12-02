@@ -100,9 +100,9 @@ test("dedicated seraph player page renders the selected track embed-only", () =>
   const track = { slug: "holy-holy", title: "Holy Holy", artist: "Seraph Choir", durr: "3:12", url: "https://www.seraphmedia.com.ng/tracks/holy-holy", embed_url: "https://www.seraphmedia.com.ng/embed/holy-holy" };
   const html = renderSeraphPlayerPage({ track, trackSlug: "holy-holy", loaded: 3874, total: 3874 });
   assert.match(html, /data-testid="seraph-player-page"/);
-  assert.match(html, /data-seraph-slug="holy-holy"/);
+  assert.match(html, /data-seraph-embed="https:\/\/www\.seraphmedia\.com\.ng\/embed\/holy-holy"/);
   assert.match(html, /Holy Holy/);
-  assert.match(html, /src="https:\/\/www\.seraphmedia\.com\.ng\/embed\/holy-holy"/);
+  assert.match(html, /data-seraph-embed="https:\/\/www\.seraphmedia\.com\.ng\/embed\/holy-holy"/);
   assert.match(html, /Seraph Media/);
   assert.match(html, /data-action="back-to-live-audio"/);
   assert.doesNotMatch(html, /<audio/);

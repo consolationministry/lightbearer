@@ -21,5 +21,8 @@ test("renderSeraphPlayerPage is embed-only with no audio element", () => {
   const track = { slug: "x", title: "X Hymn", artist: "A", url: "https://www.seraphmedia.com.ng/tracks/x", embed_url: "https://www.seraphmedia.com.ng/embed/x" };
   const html = renderSeraphPlayerPage({ track, trackSlug: "x" });
   assert.doesNotMatch(html, /<audio/);
-  assert.match(html, /iframe[^>]*src="https:\/\/www\.seraphmedia\.com\.ng\/embed\/x"/);
+  // The frame is mounted lazily into the slot so the same track keeps
+  // playing across re-renders; the slot carries the embed URL.
+  assert.match(html, /class="audio-seraph-frame-slot"[^>]*data-seraph-embed="https:\/\/www\.seraphmedia\.com\.ng\/embed\/x"/);
+  assert.doesNotMatch(html, /<iframe/);
 });

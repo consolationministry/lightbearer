@@ -77,14 +77,17 @@ test("player page shows Next, the three mode buttons, like and share, and no fak
   assert.doesNotMatch(html, /data-playing/);
   // One player only: no second set of Lightbearer transport controls.
   assert.doesNotMatch(html, /audio-seraph-controls/);
-  assert.equal((html.match(/<iframe/g) || []).length, 1);
+  // One player only: the single frame is mounted into the slot after render.
+  assert.equal((html.match(/<iframe/g) || []).length, 0);
+  assert.equal((html.match(/data-seraph-frame-slot/g) || []).length, 1);
 });
 
 test("player page renders the official embed full-bleed with no card wrapper", () => {
   const html = renderSeraphPlayerPage({ track, trackSlug: "x" });
   assert.match(html, /audio-seraph-stage-frame/);
-  assert.match(html, /class="audio-seraph-frame-iframe"[^>]*src="https:\/\/www\.seraphmedia\.com\.ng\/embed\/x"/);
-  assert.match(html, /allow="autoplay; encrypted-media; fullscreen"/);
+  assert.match(html, /class="audio-seraph-frame-slot"[^>]*data-seraph-embed="https:\/\/www\.seraphmedia\.com\.ng\/embed\/x"/);
+  // The mounted frame keeps the official embed permissions.
+  assert.match(readFileSync(new URL("../js/audio-library.js", import.meta.url), "utf8"), /setAttribute\("allow", "autoplay; encrypted-media; fullscreen"\)/);
   // The embed is not nested in the old dark card any more.
   assert.doesNotMatch(html, /class="audio-seraph-embed"/);
   assert.doesNotMatch(html, /audio-seraph-player\b/);
