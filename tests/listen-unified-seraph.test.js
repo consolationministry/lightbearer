@@ -36,7 +36,10 @@ test("embedded seraph rows match the church row style and keep embed-only credit
   assert.match(row, /audio-library-row-play/);
   assert.match(row, /Seraph Media/);
   assert.match(row, /href="https:\/\/www\.seraphmedia\.com\.ng\/tracks\/seraph-hymn"/);
-  assert.match(row, /data-src="https:\/\/www\.seraphmedia\.com\.ng\/embed\/seraph-hymn"/);
+    // Play opens the dedicated player page; rows no longer carry a hidden iframe
+  // (3,876 hidden frames starved the player iframe and it never loaded).
+  assert.match(row, /data-audio-play="seraph-hymn"/);
+  assert.doesNotMatch(row, /<iframe/);
   assert.doesNotMatch(row, /<audio|<source|<iframe[^>]*\ssrc=/);
   const html = renderEmbeddedTracks({ tracks: [track], query: "", loading: false, total: 1, loaded: 1 });
   assert.match(html, /Audio courtesy of/);

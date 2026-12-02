@@ -1008,11 +1008,14 @@ body.audio-seraph-page-mode .app-shell {
   overflow: hidden;
 }
 .audio-seraph-page .audio-seraph-frame-iframe {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  inset: auto;
+  z-index: 1;
   display: block;
   width: 100%;
-  height: 100%;
+  height: 46vh;
+  min-height: 320px;
+  max-height: 520px;
   margin: 0;
   padding: 0;
   border: 0 !important;

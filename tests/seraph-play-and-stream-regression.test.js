@@ -34,6 +34,6 @@ test("a stalled live connect fails visibly instead of loading forever", () => {
 
 test("audio credit and embed-only playback stay intact", () => {
   assert.match(lib, /Seraph Media - seraphmedia\.com\.ng/);
-  assert.match(lib, /<iframe title=/);
+  assert.match(lib, /audio-seraph-frame-iframe/);
   assert.doesNotMatch(lib, /\.mp3"|\.m4a"/, "no raw audio file fetching");
 });

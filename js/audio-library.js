@@ -289,7 +289,7 @@ export function renderTrackCard(track) {
     (meta ? '<p class="audio-card-meta">' + meta + '</p>' : "") +
     '<p class="audio-card-source">' + trackCredit(track) + '</p>' +
     '<button class="audio-play-btn" type="button" data-audio-play="' + escapeHtml(track.slug) + '" aria-expanded="false">Play</button>' +
-    '<div class="audio-player-wrap" hidden><iframe title="' + escapeHtml(track.title) + '" data-src="' + escapeHtml(track.embed_url) + '" allow="autoplay; encrypted-media" allowfullscreen loading="lazy"></iframe>' +
+    '<div class="audio-player-wrap" hidden>' +
     '<p class="audio-card-source">' + trackCredit(track) + '</p></div>' +
     '</div></article>';
 }
@@ -310,7 +310,7 @@ export function renderTrackRow(track) {
     '<h3>' + escapeHtml(track.title) + '</h3>' + source + '</div>' +
     '<div class="audio-library-row-actions"><button class="audio-library-row-play" type="button" data-audio-play="' + escapeHtml(track.slug) + '" aria-expanded="false" aria-label="Play ' + escapeHtml(track.title) + ' on Seraph Media">' +
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 9 6-9 6z"/></svg></button></div>' +
-    '<div class="audio-player-wrap audio-library-row-player" hidden><iframe title="' + escapeHtml(track.title) + '" data-src="' + escapeHtml(track.embed_url) + '" allow="autoplay; encrypted-media" allowfullscreen loading="lazy"></iframe>' +
+    '<div class="audio-player-wrap audio-library-row-player" hidden>' +
     '<p class="audio-card-source">' + trackCredit(track) + '</p></div></div></article>';
 }
 
