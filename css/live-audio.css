@@ -830,3 +830,37 @@ body.audio-library-mode .app-shell { background: #050a13; }
 .audio-library-page input[type="search"]::placeholder,
 .audio-library-page input[type="text"]::placeholder { color: #93a1b8; }
 .audio-library-page input[type="search"]:focus { outline: 2px solid rgba(143, 125, 255, .45); outline-offset: 1px; }
+
+/* ===== v1.17.28: the Seraph player page is dark all the way down =====
+   .audio-listener-page paints the church player with a light gradient using
+   !important, and the Seraph page reuses that class, so the page came out
+   pale with white text on it. These overrides only touch the Seraph variant. */
+.audio-listener-page.audio-seraph-page,
+.audio-seraph-page.audio-seraph-page {
+  --lb-ink: #f4f6ff;
+  --lb-blue: #8f7dff;
+  --ink: #f4f6ff;
+  --muted: #a7b3c6;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  background: #050a13 !important;
+  background-image: none !important;
+  color: #f4f6ff !important;
+}
+.audio-seraph-page .audio-listener-content { max-width: 560px; padding: 14px 14px 28px; }
+.audio-seraph-page .audio-listener-title-row h1 { color: #f7f9ff !important; }
+.audio-seraph-page .audio-listener-body { color: #f4f6ff; }
+.audio-seraph-page .audio-player,
+.audio-seraph-page .audio-listener-player { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.audio-seraph-page .audio-seraph-controls-note,
+.audio-seraph-page .audio-seraph-credit { color: #b3bfd3 !important; }
+.audio-seraph-page .audio-seraph-controls-note a,
+.audio-seraph-page .audio-seraph-credit a { color: #c3b6ff !important; }
+body.audio-seraph-page-mode { background: #050a13 !important; }
+body.audio-seraph-page-mode .bottom-nav { display: none !important; }
+body.audio-seraph-page-mode .app-shell { background: #050a13 !important; }
+@media (max-width: 620px) {
+  .audio-seraph-page .audio-seraph-banner { border-radius: 18px; margin-bottom: 14px; }
+  .audio-seraph-page .audio-listener-content { min-height: calc(100vh - 64px); }
+}
