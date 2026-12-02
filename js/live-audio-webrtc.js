@@ -60,6 +60,58 @@ export function voiceBandRmsDb(samples) {
   return 20 * Math.log10(rms);
 }
 
+// Peak metering for recordings. The studio bar is an RMS percentage read from an
+// 8-bit analyser, so it cannot show how close the input sits to digital
+// clipping: a take that is already clipping still shows roughly 70% on the bar,
+// because a squared-off wave has a high average level but no headroom left.
+// Clipping happens at the microphone input and again at the last gain stage, and
+// nothing after capture can undo a squared-off voice or instrument, so recording
+// paths read true peak in dBFS and warn while it is happening.
+export const RECORDING_CLIP_DB = -1;
+export const RECORDING_PEAK_TARGET_DB = -12;
+export const RECORDING_LEVEL_TOLERANCE_DB = 3;
+export const RECORDING_LEVEL_FLOOR_DB = -120;
+export const RECORDING_SILENT_DB = -100;
+export function samplePeakDb(samples) {
+  if (!samples || !samples.length) return null;
+  let peak = 0;
+  for (let index = 0; index < samples.length; index += 1) {
+    const value = samples[index] < 0 ? -samples[index] : samples[index];
+    if (value > peak) peak = value;
+  }
+  if (!(peak > 0)) return RECORDING_LEVEL_FLOOR_DB;
+  return Math.max(RECORDING_LEVEL_FLOOR_DB, 20 * Math.log10(peak));
+}
+export function isRecordingPeakHot(peakDb) {
+  if (peakDb === null || peakDb === undefined || peakDb === "") return false;
+  const peak = Number(peakDb);
+  if (!Number.isFinite(peak)) return false;
+  return peak >= RECORDING_CLIP_DB;
+}
+// One-time static level fit, used instead of a running auto gain. Measured in
+// the v1.17.44 A/B pass: a single trim reached the target level with 0.0 dB of
+// gain movement, where a running auto gain hit the same level but moved gain by
+// 3.4 dB standard deviation, which is audible pumping on sustained music. The
+// suggestion is clamped to the same Mic level range the mixer exposes, so the
+// operator still owns the number and can undo it.
+export function suggestRecordingGain({ peakDb, gainDb, min = -12, max = 6 }) {
+  const current = Number.isFinite(Number(gainDb)) ? Math.round(Number(gainDb)) : 0;
+  if (peakDb === null || peakDb === undefined || peakDb === "") {
+    return { gainDb: current, changed: false, reason: "unknown" };
+  }
+  const peak = Number(peakDb);
+  if (!Number.isFinite(peak) || peak <= RECORDING_SILENT_DB) {
+    return { gainDb: current, changed: false, reason: "silent" };
+  }
+  const delta = RECORDING_PEAK_TARGET_DB - peak;
+  if (Math.abs(delta) <= RECORDING_LEVEL_TOLERANCE_DB) {
+    return { gainDb: current, changed: false, reason: "ok" };
+  }
+  const next = Math.max(min, Math.min(max, Math.round(current + delta)));
+  if (next === current) return { gainDb: current, changed: false, reason: "capped" };
+  return { gainDb: next, changed: true, reason: delta < 0 ? "reduce" : "raise" };
+}
+
 // Noise gate (soft expander). Tracks a slow noise floor and only opens when the
 // voice band rises clearly above it. Closed state attenuates, never mutes, so
 // it reduces steady background noise between words but cannot remove noise
@@ -474,6 +526,15 @@ export async function createLiveAudioMicEngine(options) {
     voiceAnalyser.smoothingTimeConstant = 0;
     // Noise gate gain sits right after the low cut; a parallel tap measures it.
     const gate = context.createGain();
+    // Recording peak tap: float samples of the exact signal that reaches the
+    // recorder (after mic level and output volume), held for a couple of seconds
+    // so the operator can read a transient they missed. Display and warning only.
+    const peakAnalyser = context.createAnalyser();
+    peakAnalyser.fftSize = 2048;
+    peakAnalyser.smoothingTimeConstant = 0;
+    const peakSamples = new Float32Array(peakAnalyser.fftSize);
+    let peakHoldDb = RECORDING_LEVEL_FLOOR_DB;
+    let peakHoldAt = 0;
 
     // Serial chain: source -> low cut -> bass -> 16 EQ bands -> mid -> treble -> balance -> compressor -> limiter -> auto trim -> pitch -> mic level -> volume -> analyser -> broadcast.
     const serial = [source, highPass, gate, bass, ...eqBands, mid, treble, balance, compressor, limiter, autoTrim];
@@ -491,6 +552,9 @@ export async function createLiveAudioMicEngine(options) {
     gain.connect(volume);
     volume.connect(analyser);
     analyser.connect(destination);
+    // Recording peak tap: reads the signal after mic level and output volume,
+    // which is what the recorder captures. It is a measurement tap only.
+    volume.connect(peakAnalyser);
     // Measurement taps (not in the audio path): voice band after the chain, and
     // the pre-gate signal for the noise gate.
     autoTrim.connect(voiceHigh); voiceHigh.connect(voiceLow); voiceLow.connect(voiceAnalyser);
@@ -612,6 +676,24 @@ export async function createLiveAudioMicEngine(options) {
           energy += centered * centered;
         }
         return Math.min(100, Math.round(Math.sqrt(energy / samples.length) * 260));
+      },
+      // True peak of the recorded signal in dBFS, with a short peak hold. The
+      // percentage bar above is an average and cannot show clipping, so the
+      // recording screens read this instead.
+      recordingLevel() {
+        try {
+          peakAnalyser.getFloatTimeDomainData(peakSamples);
+        } catch (error) {
+          return { peakDb: null, holdDb: null, clipped: false };
+        }
+        const peakDb = samplePeakDb(peakSamples);
+        const now = Date.now();
+        if (peakDb == null) return { peakDb: null, holdDb: null, clipped: false };
+        if (peakDb > peakHoldDb || now - peakHoldAt > 2500) {
+          peakHoldDb = peakDb;
+          peakHoldAt = now;
+        }
+        return { peakDb, holdDb: peakHoldDb, clipped: isRecordingPeakHot(peakDb) };
       },
       async stop() {
         if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }

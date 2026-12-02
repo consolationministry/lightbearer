@@ -18,7 +18,7 @@ import {
 let pendingAudioFile = null;
 import { createLiveAudioId, subscribeLiveAudioBursts } from "../../js/live-audio-realtime.js";
 import { startLiveAudioRecording } from "../../js/live-audio-recording.js?v=4";
-import { AUDIO_CONTROL_SPECS, AUDIO_PRESETS, createLiveAudioMicEngine, DEFAULT_AUDIO_SETTINGS, startLiveAudioPublisher } from "../../js/live-audio-webrtc.js?v=7";
+import { AUDIO_CONTROL_SPECS, AUDIO_PRESETS, createLiveAudioMicEngine, DEFAULT_AUDIO_SETTINGS, suggestRecordingGain, startLiveAudioPublisher } from "../../js/live-audio-webrtc.js?v=7";
 import { buildWaveformBars, getWaveformDisplayGain, scaleWaveformBars } from "./live-audio-waveform.js";
 import { deleteLocalRecording, getLocalRecording, listLocalRecordings, saveLocalRecording } from "./offline-recording-store.js";
 import { exportLiveAudioProgram, exportLiveRecordingSnapshot, isExportableChurchRecording } from "./live-audio-export.js?v=3";
@@ -1029,7 +1029,9 @@ export function renderLiveAudioStudio(program) {
 function offlineRecordingUI() {
   if (!offlineRecorder) return "";
   return '<div class="audio-offline-card"><p class="audio-offline-status" role="status">Recording offline - nothing is live. Audio is filtered by the mixer and saved locally until you save it.</p>' +
-    '<div class="audio-mic-meter" role="meter" aria-label="Offline recording level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-audio-mic-level></span></div></div>';
+    '<div class="audio-mic-meter" role="meter" aria-label="Offline recording level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-audio-mic-level></span></div>' +
+    '<div class="audio-peak-row"><span class="audio-peak-readout" data-audio-peak>peak -</span>' +
+    '<span class="audio-clip-warning" data-audio-clip-warning role="alert" hidden>Too hot: lower Mic level or move back from the speaker</span></div></div>';
 }
 
 function renderOfflineRecorder(data) {
@@ -1095,10 +1097,14 @@ function renderOfflineMicTest(data) {
     '<div class="audio-mic-status-pill' + (micReady ? " is-ready" : "") + '" data-audio-ready-status><span class="audio-status-dot"></span>' + (micReady ? "Microphone is working" : "Microphone not tested") + '</div>' +
     '<label class="audio-device-select" for="audio-mic-device"><span>Select microphone</span><select id="audio-mic-device" data-audio-mic-select>' + renderMicrophoneOptions() + '</select></label>' +
     '<div class="audio-mic-actions"><button class="button button-secondary" type="button" data-action="audio-admin-mic-test">' + (micReady ? "Test Again" : "Test microphone") + '</button>' +
-    '<button class="button button-secondary" type="button" data-action="audio-admin-mic-stop" ' + (micReady ? "" : "hidden") + '>Stop test</button></div></div>' +
+    '<button class="button button-secondary" type="button" data-action="audio-admin-mic-stop" ' + (micReady ? "" : "hidden") + '>Stop test</button>' +
+    '<button class="button button-secondary" type="button" data-action="audio-fit-level" ' + (micReady ? "" : "hidden") + '>Set level for recording</button></div></div>' +
     '<div class="audio-mic-visual"><div class="audio-mic-visual-heading"><strong>Audio Preview</strong><span>Input level only · no local playback</span></div>' +
     '<canvas class="audio-waveform audio-mic-waveform" data-audio-waveform width="760" height="150" aria-label="Live audio waveform" role="img"></canvas>' +
     '<div class="audio-mic-meter" role="meter" aria-label="Microphone input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-audio-mic-level></span></div>' +
+    '<div class="audio-peak-row"><span class="audio-peak-readout" data-audio-peak>peak -</span>' +
+    '<button class="audio-peak-reset" type="button" data-action="audio-peak-reset">reset peak</button>' +
+    '<span class="audio-clip-warning" data-audio-clip-warning role="alert" hidden>Too hot: lower Mic level or move back from the speaker</span></div>' +
     '<p class="audio-mic-status" data-audio-mic-status role="status" aria-live="polite">' + (micReady ? "Microphone is working. Audio stays on this device." : "Test your microphone before recording.") + '</p></div></section>' +
     '<section class="panel audio-mixer-panel"><header class="panel-header"><div><h2>Audio Editing &amp; Effects</h2><p>Adjust the voice signal before it is recorded.</p></div></header>' +
     renderAudioMixerControls() +
@@ -1335,6 +1341,78 @@ function stopStudioTimers() {
   studioClockTimer = null;
 }
 
+// Peak readout for recordings. The bar meter is RMS, which hides overdrive: a
+// mix that pins the input can still show a calm 80%. The recorder displays the
+// true sample peak so a hot input is visible before and during a take.
+let recordingPeakHoldDb = null;
+let recordingClipAt = 0;
+
+function resetRecordingPeak() {
+  recordingPeakHoldDb = null;
+  recordingClipAt = 0;
+  const label = document.querySelector("[data-audio-peak]");
+  if (label) label.textContent = "peak -";
+  const warning = document.querySelector("[data-audio-clip-warning]");
+  if (warning) warning.hidden = true;
+}
+
+function formatPeakDb(value) {
+  if (value == null || !Number.isFinite(Number(value))) return "peak -";
+  const peak = Number(value);
+  if (peak <= -99) return "silent";
+  return "peak " + peak.toFixed(1) + " dBFS";
+}
+
+function updatePeakReadout(reading) {
+  if (!reading || reading.peakDb == null) return;
+  const hold = reading.holdDb == null ? reading.peakDb : reading.holdDb;
+  if (recordingPeakHoldDb == null || hold > recordingPeakHoldDb) recordingPeakHoldDb = hold;
+  if (reading.clipped) recordingClipAt = Date.now();
+  const label = document.querySelector("[data-audio-peak]");
+  if (label) label.textContent = formatPeakDb(recordingPeakHoldDb);
+  const warning = document.querySelector("[data-audio-clip-warning]");
+  if (warning) {
+    const hot = recordingPeakHoldDb != null && recordingPeakHoldDb >= -1;
+    warning.hidden = !(hot || (recordingClipAt && Date.now() - recordingClipAt < 8000));
+  }
+}
+
+function syncGainControl(gainDb) {
+  const input = document.querySelector('[data-audio-control="gain"]');
+  if (!input) return;
+  input.value = String(gainDb);
+  const output = document.querySelector('[data-audio-output="gain"]');
+  if (output) output.value = gainDb + " dB";
+}
+
+// One static trim toward a -12 dBFS peak. It is a single calculation from a
+// held peak, not a running compressor, so the file keeps its own dynamics.
+async function fitRecordingLevel() {
+  if (!activeMicEngine) {
+    toast("Test the microphone first.");
+    return;
+  }
+  if (typeof activeMicEngine.recordingLevel !== "function") return;
+  const reading = activeMicEngine.recordingLevel();
+  const peak = reading && (reading.holdDb != null ? reading.holdDb : reading.peakDb);
+  const suggestion = suggestRecordingGain({ peakDb: peak, gainDb: audioSettings.gain });
+  if (suggestion.reason === "silent") {
+    toast("No sound is reaching the mic yet. Sing or speak, then try again.");
+    return;
+  }
+  if (!suggestion.changed) {
+    toast(suggestion.reason === "ok"
+      ? "Level is already good (" + formatPeakDb(peak) + ")."
+      : "Mic level is already at its limit (" + suggestion.gainDb + " dB). Move back from the speaker instead.");
+    return;
+  }
+  audioSettings.gain = suggestion.gainDb;
+  if (typeof activeMicEngine.setSettings === "function") activeMicEngine.setSettings(audioSettings);
+  syncGainControl(suggestion.gainDb);
+  resetRecordingPeak();
+  toast("Mic level set to " + suggestion.gainDb + " dB for a -12 dBFS peak. Make the loudest sound again to check.");
+}
+
 function updateMeter() {
   if (!activeMicEngine) return;
   const meter = document.querySelector(".audio-mic-meter");
@@ -1343,6 +1421,7 @@ function updateMeter() {
   const percent = activeMicEngine.level();
   if (meter) meter.setAttribute("aria-valuenow", String(percent));
   if (level) level.style.width = percent + "%";
+  updatePeakReadout(activeMicEngine.recordingLevel ? activeMicEngine.recordingLevel() : null);
   if (canvas) {
     const context = canvas.getContext("2d");
     if (!context) {
@@ -1461,6 +1540,7 @@ async function ensureMicEngine(options) {
 async function startMicTest() {
   try {
     await ensureMicEngine();
+    resetRecordingPeak();
   } catch (error) {
     const status = document.querySelector("[data-audio-mic-status]");
     if (status) status.textContent = error.message || "The microphone check could not start.";
@@ -2105,6 +2185,14 @@ export async function handleLiveAudioAdminAction(button) {
   }
   if (action === "audio-offline-setup") {
     await openOfflineMicTest();
+    return true;
+  }
+  if (action === "audio-fit-level") {
+    await fitRecordingLevel();
+    return true;
+  }
+  if (action === "audio-peak-reset") {
+    resetRecordingPeak();
     return true;
   }
   if (action === "audio-offline-back") {
