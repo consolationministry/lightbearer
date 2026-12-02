@@ -586,24 +586,45 @@ export function renderAudioLibrary({ categories = [], tracks = [], activeCategor
 
 export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 0, total = 0, backLabel = "Back to Listen" } = {}) {
   const t = track && track.slug === trackSlug ? track : null;
-  const back = '<button type="button" class="audio-seraph-back" data-action="back-to-live-audio">' + escapeHtml(backLabel) + '</button>';
-  const body = t
-    ? '<section class="audio-seraph-page" data-testid="seraph-player-page" data-seraph-slug="' + escapeHtml(t.slug) + '">' +
-      '<p class="audio-seraph-page-kicker">' + back + '</p>' +
-      '<h1 class="audio-seraph-page-title">' + escapeHtml(t.title) + '</h1>' +
-      (t.artist ? '<p class="audio-seraph-page-artist">' + escapeHtml(t.artist) + '</p>' : '') +
-      '<div class="audio-seraph-player-wrap">' +
-      '<iframe title="' + escapeHtml(t.title) + '" src="' + escapeHtml(t.embed_url) + '" allow="autoplay; encrypted-media" allowfullscreen loading="lazy"></iframe>' +
-      '<p class="audio-card-source">' + trackCredit(t) + '</p></div>' +
-      (t.url ? '<p class="audio-seraph-page-link">View on <a href="' + escapeHtml(t.url) + '" target="_blank" rel="noopener noreferrer">Seraph Media</a></p>' : '') +
-      '</section>'
-    : '<section class="audio-seraph-page" data-testid="seraph-player-page" data-seraph-missing="true">' +
-      '<p class="audio-seraph-page-kicker">' + back + '</p>' +
+  const back = '<button type="button" class="audio-listener-back audio-seraph-back" data-action="back-to-live-audio" aria-label="' + escapeHtml(backLabel) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 7-5 5 5 5"/></svg></button>';
+  // Same header and page chrome as the church player page, so Seraph audio
+  // opens on the app's own player page instead of Seraph's site chrome.
+  // Playback itself stays inside Seraph's official embed: their API has no
+  // stream URL, so the embed is the authorised playback route.
+  const header = '<header class="audio-listener-header">' + back +
+    '<div class="audio-listener-brand"><img src="./assets/church-logo-placeholder.png" alt=""><span><strong>C&amp;S Bible Church</strong><small>Lightbearer audio player</small></span></div>' +
+    '<button class="audio-listener-header-profile" type="button" data-action="navigate" data-view="settings" aria-label="Open profile and settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button></header>';
+  if (!t) {
+    return '<section class="audio-listener-page audio-seraph-page" data-testid="seraph-player-page" data-seraph-missing="true">' + header +
+      '<div class="audio-listener-content"><div class="audio-listener-body">' +
       (loaded > 0 && total > loaded
         ? '<p class="audio-library-streaming" role="status">Loading the full Seraph catalog (' + loaded + ' of ' + total + ' loaded).</p>'
         : '<p class="audio-library-streaming" role="alert">That track is not in the loaded Seraph catalog yet.</p>') +
-      '</section>';
-  return body;
+      '</div></div></section>';
+  }
+  const disc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg>';
+  const art = t.image_url
+    ? '<div class="audio-listener-art"><img src="' + escapeHtml(t.image_url) + '" alt="' + escapeHtml(t.title) + '" loading="eager" referrerpolicy="no-referrer">' +
+      '<div class="audio-listener-art-overlay"><span class="audio-listener-featured-badge">SERAPH MEDIA</span></div></div>'
+    : '<div class="audio-listener-art audio-listener-art-empty"><span class="audio-listener-art-placeholder">' + disc + '</span></div>';
+  const details = [t.type, t.duration, t.release_year].filter(Boolean)
+    .map(function (value) { return '<span>' + escapeHtml(String(value)) + '</span>'; }).join('');
+  return '<section class="audio-listener-page audio-seraph-page" data-testid="seraph-player-page" data-seraph-slug="' + escapeHtml(t.slug) + '">' +
+    header +
+    '<div class="audio-listener-content">' +
+      art +
+      '<div class="audio-listener-body">' +
+        '<div class="audio-listener-title-row"><h1>' + escapeHtml(t.title) + '</h1></div>' +
+        (t.artist ? '<p class="audio-listener-speaker">' + escapeHtml(t.artist) + '</p>' : '') +
+        (details ? '<div class="audio-listener-details"><span class="audio-listener-category">Seraph Media</span>' + details + '</div>' : '') +
+        '<section class="audio-player audio-listener-player audio-seraph-player" aria-label="Seraph Media audio player">' +
+          '<div class="audio-listener-player-heading"><span class="audio-listener-recorded">PLAYING FROM SERAPH MEDIA</span><span class="audio-listener-player-caption">Seraph Media player</span></div>' +
+          '<div class="audio-seraph-embed"><iframe title="' + escapeHtml(t.title) + '" src="' + escapeHtml(t.embed_url) + '" allow="autoplay; encrypted-media" allowfullscreen loading="eager" referrerpolicy="no-referrer"></iframe></div>' +
+          '<p class="audio-player-note">Audio courtesy of <a href="https://www.seraphmedia.com.ng/" target="_blank" rel="noopener noreferrer">Seraph Media - seraphmedia.com.ng</a>, played through their player. Free to listen.</p>' +
+        '</section>' +
+        (t.url ? '<p class="audio-seraph-page-link">Also on <a href="' + escapeHtml(t.url) + '" target="_blank" rel="noopener noreferrer">Seraph Media</a></p>' : '') +
+      '</div>' +
+    '</div></section>';
 }
 
 export async function initAudioLibrary(root) {
