@@ -787,3 +787,46 @@ body.audio-library-mode .app-shell { background: #050a13; }
   .audio-library-content { padding: 14px 14px 26px; }
   .audio-library-list { gap: 10px; }
 }
+
+/* ===== v1.17.27: full-width two-card library on phones + themed search field ===== */
+@media (max-width: 620px) {
+  .audio-library-page,
+  .audio-library-page .audio-library-content,
+  .audio-library-page .audio-library-section,
+  .audio-library-page .audio-library-list,
+  #audio-library-root,
+  #audio-library-root.audio-library-seraph-slot {
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+    box-sizing: border-box;
+  }
+  .audio-library-page .audio-library-content { padding: 12px 10px 30px; }
+  .audio-library-page .audio-library-list,
+  .audio-library-page #audio-library-root,
+  #audio-library-root.audio-library-seraph-slot {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .audio-library-page .audio-library-row { width: 100%; min-width: 0; }
+  .audio-library-page .audio-library-row-art,
+  .audio-library-page .audio-library-row-art img { border-radius: 12px; }
+  .audio-library-page .audio-library-row h3 { font-size: .92rem; line-height: 1.28; }
+}
+/* the Seraph search field fell back to the browser's default grey box */
+.audio-library-page input[type="search"],
+.audio-library-page .audio-library-search input,
+.audio-library-page input[type="text"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #0b1728;
+  border: 1px solid #24354f;
+  border-radius: 12px;
+  color: #f4f6ff;
+  caret-color: #b7a9ff;
+}
+.audio-library-page input[type="search"]::placeholder,
+.audio-library-page input[type="text"]::placeholder { color: #93a1b8; }
+.audio-library-page input[type="search"]:focus { outline: 2px solid rgba(143, 125, 255, .45); outline-offset: 1px; }
