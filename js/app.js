@@ -46,7 +46,7 @@ import {
   toggleAudioPlayback
 } from "./live-audio-player.js";
 import { renderAudioLibraryPage, renderLiveAudioListener, renderLiveAudioPage, updateLiveAudioListener } from "./live-audio-views.js";
-import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, getSeraphPlayTrack, fetchTrack, getSharedCatalogTrack, getSharedCatalog } from "./audio-library.js";
+import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, startSeraphBannerRotation, getSeraphPlayTrack, fetchTrack, getSharedCatalogTrack, getSharedCatalog } from "./audio-library.js";
 import { fetchLibraryBooks, fetchBookPages, fetchPageSocial, likeBookPage, commentOnBookPage } from "./library-data.js";
 
 const splashStartedAt = Date.now();
@@ -994,6 +994,7 @@ function render() {
     } catch (_) {}
     track = lookupSeraphPlayerTrack(slug);
     main.innerHTML = renderSeraphPlayerPage({ track, trackSlug: slug, loaded, total, backLabel: state.seraphPlayerReturnView === "audio-library" ? "Back to Audio Library" : "Back to Listen" });
+    try { startSeraphBannerRotation(main); } catch (_) {}
     document.body.classList.add("audio-seraph-page-mode");
     renderNav();
     document.title = "Player \u00b7 C&S Bible Church Hymnal";
@@ -1965,6 +1966,59 @@ document.addEventListener("click", function (event) {
     seraphPlayerSlug = "";
     const backTo = state.seraphPlayerReturnView === "audio-library" ? "audio-library" : "listen";
     navigate(backTo, backTo === "listen" ? state.liveAudioCategory : "");
+  }
+  else if (action === "seraph-play-toggle") {
+    // Seraph's API publishes no stream URL, so playback lives in their own
+    // embed. This asks the embed to play/pause and, if it ignores the message,
+    // the user finishes in the embed's controls right underneath.
+    const frame = document.querySelector(".audio-seraph-embed iframe");
+    const playing = target.getAttribute("data-playing") === "true";
+    if (frame && frame.contentWindow) {
+      try {
+        frame.contentWindow.postMessage({ method: playing ? "pause" : "play" }, "*");
+        frame.contentWindow.postMessage(playing ? "pause" : "play", "*");
+      } catch (_) {}
+      if (!playing && frame.scrollIntoView) frame.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    target.setAttribute("data-playing", playing ? "false" : "true");
+    target.setAttribute("aria-label", playing ? "Play in the Seraph Media player" : "Pause in the Seraph Media player");
+    target.innerHTML = playing
+      ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.2-6.8c.6-.4.6-1.4 0-1.8L9.6 4.3c-.7-.4-1.6.1-1.6.9Z"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></svg>';
+  }
+  else if (action === "seraph-next") {
+    const slug = target.dataset.slug;
+    if (slug) window.dispatchEvent(new CustomEvent("seraph:open-player", { detail: { slug } }));
+  }
+  else if (action === "seraph-like") {
+    const slug = String(target.dataset.slug || "");
+    const key = "lightbearer-seraph-likes";
+    let likes = [];
+    try { const raw = localStorage.getItem(key); likes = raw ? JSON.parse(raw) : []; } catch (_) { likes = []; }
+    if (!Array.isArray(likes)) likes = [];
+    const at = likes.indexOf(slug);
+    if (at >= 0) { likes.splice(at, 1); } else if (slug) { likes.push(slug); }
+    try { localStorage.setItem(key, JSON.stringify(likes)); } catch (_) {}
+    const on = likes.indexOf(slug) >= 0;
+    target.classList.toggle("is-on", on);
+    target.setAttribute("aria-pressed", on ? "true" : "false");
+    target.setAttribute("aria-label", on ? "Remove from favourites" : "Save to favourites");
+    const heart = target.querySelector("svg");
+    if (heart) heart.setAttribute("fill", on ? "currentColor" : "none");
+  }
+  else if (action === "seraph-share") {
+    // Seraph tracks share the Seraph Media page; church audio shares the app.
+    const url = target.dataset.url || "https://www.seraphmedia.com.ng/";
+    const title = target.dataset.title ? target.dataset.title + " - Seraph Media" : "Audio on Seraph Media";
+    if (navigator.share) {
+      navigator.share({ title, text: title, url }).catch(function () {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () {
+        if (typeof showToast === "function") showToast("Link copied");
+      }).catch(function () { window.open(url, "_blank", "noopener"); });
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
   }
   else if (action === "open-book") openBook(target.dataset.book);
   else if (action === "book-back") navigate("library");

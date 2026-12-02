@@ -655,3 +655,135 @@ body.audio-library-mode .app-shell { background: #050a13; }
   .audio-seraph-embed iframe { height: 168px; }
   .audio-library-content { padding: 14px 14px 26px; }
 }
+
+/* ===== v1.17.26: readable text on the dark Audio Library + full-screen Seraph player ===== */
+/* The dark palette is declared on the page containers themselves, not only on
+   body, because the Android WebView sometimes renders the library page before
+   body.audio-library-mode lands. That is what left near-black text on a black
+   page: every var(--ink) / var(--muted) / link colour fell back to the light
+   theme values from style.css. */
+.audio-library-page,
+.audio-seraph-page {
+  color-scheme: dark;
+  --ink: #f4f6ff;
+  --muted: #a7b3c6;
+  --line: #1d2b40;
+  --canvas: #050a13;
+  --surface: #0a1422;
+  --surface-soft: #101d30;
+  --accent: #8f7dff;
+  --accent-deep: #b7a9ff;
+  --accent-soft: rgba(96, 70, 245, .16);
+  color: #f4f6ff;
+  background: #050a13;
+}
+.audio-library-page a,
+.audio-seraph-page a { color: var(--accent-deep); }
+.audio-library-page p,
+.audio-serif-page p { color: #c8d2e2; }
+
+.audio-library-page .audio-library-attribution,
+.audio-library-attribution {
+  margin: 6px 0 14px;
+  color: #b8c4d8;
+  font-size: .81rem;
+  line-height: 1.55;
+}
+.audio-library-page .audio-library-section-heading h2,
+.audio-library-page .audio-library-feature h1,
+.audio-library-page .audio-library-seraph-heading,
+#audio-library-root > .audio-library-seraph > .audio-library-seraph-heading {
+  color: #f7f9ff;
+}
+#audio-library-root > .audio-library-seraph > .audio-library-seraph-heading span { color: #a7b3c6; }
+.audio-library-overline { color: #a595ff; }
+.audio-library-program-count { color: #e3e9f6; border-color: #2b3b55; background: #0e1a2b; }
+.audio-library-listener-count { color: #aab6c9; }
+.audio-library-page .audio-library-church-label { color: #b6c2d6; }
+.audio-library-page .audio-library-feature-subtitle { color: #ccd6e6; }
+.audio-library-page .audio-library-feature-meta { color: #ccd6e6; }
+
+/* Search and programme picker: dark field, light text, visible placeholder. */
+.audio-library-page .audio-library-search,
+.audio-library-page .audio-library-programme {
+  color: #f2f5ff;
+  border-color: #2a3a52;
+  background: #0b1626;
+}
+.audio-library-page .audio-library-search::placeholder { color: #93a1b8; opacity: 1; }
+.audio-library-page .audio-library-search-wrap > svg { color: #9aa8bd; }
+.audio-library-page select.audio-library-programme { color: #f2f5ff; background: #0b1626; }
+.audio-library-page select.audio-library-programme option { color: #f2f5ff; background: #0b1626; }
+
+/* Category tabs. */
+.audio-library-page .audio-library-filter { border-color: #2a3a52; color: #dbe3f0; background: #0c1828; }
+.audio-library-page .audio-library-filter.is-selected { border-color: #7258ff; color: #fff; background: #5438ea; }
+.audio-library-page .audio-filter-tab,
+.audio-library-page .audio-library-filter span { color: inherit; }
+
+/* Card copy. */
+.audio-library-page .audio-library-row h3 { color: #f4f7ff; }
+.audio-library-page .audio-library-row-meta { color: #b9c5d8; }
+.audio-library-page .audio-library-row-meta span { color: #8b99af; }
+.audio-library-page .audio-library-row-meta a { color: #b7a9ff; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+.audio-library-page .audio-library-row-kicker { color: #bcb1ff; }
+.audio-library-page .audio-library-save { color: #e6e1ff; border-color: rgba(160, 143, 255, .55); background: rgba(96, 70, 245, .16); }
+.audio-library-page .audio-library-saved-mark { color: #8fe9c6; }
+.audio-library-page .audio-library-credit { color: #b9c5d8; }
+.audio-library-page .audio-library-credit a { color: #b7a9ff; }
+.audio-library-page .audio-library-more,
+.audio-library-page .audio-library-streaming { color: #a9b5c8; }
+.audio-library-page .audio-library-empty { color: #b9c5d8; }
+.audio-library-page .audio-library-header { background: rgba(5, 10, 19, .96); }
+.audio-library-page .audio-library-brand strong { color: #f4f7ff; }
+.audio-library-page .audio-library-brand small { color: #a7b3c6; }
+
+/* ===== Seraph player: one full-screen Lightbearer player for Seraph tracks ===== */
+.audio-seraph-page { padding-bottom: calc(34px + env(safe-area-inset-bottom)); }
+.audio-seraph-page .audio-listener-content { display: flex; min-height: calc(100vh - 74px); flex-direction: column; padding: 14px 16px 22px; }
+.audio-seraph-banner { position: relative; margin: 0 0 16px; overflow: hidden; border: 1px solid #24334c; border-radius: 20px; background: linear-gradient(145deg, #141a5c, #080d1d 85%); box-shadow: 0 16px 38px rgba(0, 0, 0, .38); aspect-ratio: 16 / 9; }
+.audio-seraph-banner-slide { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
+.audio-seraph-banner-slide.is-current { opacity: 1; }
+.audio-seraph-banner-slide img { width: 100%; height: 100%; object-fit: cover; }
+.audio-seraph-banner-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(4, 7, 16, .74), rgba(4, 7, 16, .05) 55%); }
+.audio-seraph-banner-tag { position: absolute; z-index: 2; top: 12px; left: 12px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; color: #efeaff; background: rgba(6, 11, 22, .72); font-size: .62rem; font-weight: 800; letter-spacing: .12em; }
+.audio-seraph-banner-dots { position: absolute; z-index: 2; right: 12px; bottom: 12px; display: flex; gap: 5px; }
+.audio-seraph-banner-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .38); }
+.audio-seraph-banner-dots i.is-current { background: #b9aaff; box-shadow: 0 0 0 3px rgba(160, 143, 255, .2); }
+
+.audio-seraph-head { margin: 0 0 14px; }
+.audio-seraph-head h1 { margin: 0; color: #f7f9ff; font-size: clamp(1.25rem, 5vw, 1.6rem); font-weight: 800; line-height: 1.22; letter-spacing: -.02em; }
+.audio-seraph-head .audio-listener-speaker { margin: 6px 0 0; color: #cbd6e8; font-size: .9rem; }
+.audio-seraph-head .audio-listener-details { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 9px; color: #aab6ca; font-size: .74rem; }
+.audio-seraph-head .audio-listener-category { padding: 3px 9px; border-radius: 999px; color: #cfc6ff; background: rgba(96, 70, 245, .22); font-weight: 700; }
+.audio-seraph-credit { margin: 2px 0 0; color: #b3bfd3; font-size: .74rem; line-height: 1.5; }
+.audio-seraph-credit a { color: #bdaaff; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+
+/* App-designed transport. Play/pause, next, like and share are Lightbearer
+   controls; the sound itself comes from Seraph's official embed below. */
+.audio-seraph-controls { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 16px 0 12px; }
+.audio-seraph-control { display: inline-flex; min-width: 46px; min-height: 46px; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid #2b3b56; border-radius: 999px; color: #e8edf9; background: #0d1a2b; font: inherit; font-size: .72rem; font-weight: 700; cursor: pointer; }
+.audio-seraph-control:hover { border-color: #6d5bec; color: #cfc6ff; }
+.audio-seraph-control svg { width: 21px; height: 21px; }
+.audio-seraph-control.is-on { border-color: #8a76ff; color: #cfc6ff; background: rgba(96, 70, 245, .18); }
+.audio-seraph-play { min-width: 78px; min-height: 78px; padding: 0; border: 0; border-radius: 50%; color: #fff; background: linear-gradient(145deg, #7458ff, #4a2fe0); box-shadow: 0 12px 30px rgba(83, 56, 232, .42); }
+.audio-seraph-play:hover { color: #fff; background: linear-gradient(145deg, #8a72ff, #5438ea); }
+.audio-seraph-play svg { width: 30px; height: 30px; }
+.audio-seraph-controls-note { margin: 0 0 14px; color: #9dabc0; font-size: .7rem; text-align: center; }
+
+.audio-seraph-player { margin-top: auto; border: 1px solid #1f2e46; border-radius: 16px; background: linear-gradient(145deg, #0b1727, #08111d); box-shadow: 0 8px 24px rgba(0, 0, 0, .16); }
+.audio-seraph-player .audio-listener-player-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px 0; }
+.audio-seraph-player .audio-listener-recorded { color: #ddd6ff; font-size: .64rem; font-weight: 850; letter-spacing: .1em; }
+.audio-seraph-player .audio-listener-player-caption { color: #9dabc0; font-size: .68rem; }
+.audio-seraph-embed { margin: 8px 10px 10px; overflow: hidden; border: 1px solid #22314c; border-radius: 12px; background: #100e0a; }
+.audio-seraph-embed iframe { display: block; width: 100%; height: 168px; border: 0; }
+.audio-seraph-player .audio-player-note { margin: 0 12px 12px; color: #a7b3c6; font-size: .72rem; line-height: 1.5; }
+.audio-seraph-player .audio-player-note a { color: #bdaaff; }
+.audio-seraph-page-link { margin: 12px 0 0; color: #a7b3c6; font-size: .74rem; text-align: center; }
+.audio-seraph-like-on { color: #ff8fa3; }
+@media (max-width: 380px) {
+  .audio-seraph-controls { gap: 12px; }
+  .audio-seraph-play { min-width: 68px; min-height: 68px; }
+  .audio-library-content { padding: 14px 14px 26px; }
+  .audio-library-list { gap: 10px; }
+}
