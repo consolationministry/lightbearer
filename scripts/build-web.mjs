@@ -1,9 +1,36 @@
 import { cp, copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = path.join(root, "dist");
+
+// `npm test` runs three site tests that each build the web bundle, so several
+// copies used to write dist at the same time and raced each other (EEXIST on a
+// shared mkdir, then ENOENT on chmod of a file another copy was rewriting).
+// That flaked the release job's tests. Serialise whole runs on a lock dir.
+const lockDir = path.join(root, ".build-web.lock");
+async function acquireBuildLock() {
+  const startedAt = Date.now();
+  for (;;) {
+    try {
+      await mkdir(lockDir);
+      return;
+    } catch (error) {
+      if (!error || error.code !== "EEXIST") throw error;
+      if (Date.now() - startedAt > 120000) {
+        rmSync(lockDir, { recursive: true, force: true });
+        continue;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  }
+}
+await acquireBuildLock();
+process.on("exit", function releaseBuildLock() {
+  try { rmSync(lockDir, { recursive: true, force: true }); } catch (_) {}
+});
 const packageJson = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 const versionSource = await readFile(path.join(root, "js/version.js"), "utf8");
 const workerTemplate = await readFile(path.join(root, "public/service-worker.js"), "utf8");

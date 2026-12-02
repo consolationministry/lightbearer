@@ -46,7 +46,7 @@ import {
   toggleAudioPlayback
 } from "./live-audio-player.js";
 import { renderAudioLibraryPage, renderLiveAudioListener, renderLiveAudioPage, updateLiveAudioListener } from "./live-audio-views.js";
-import { ensureSharedCatalog, initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, getSeraphPlayTrack, fetchTrack, getSharedCatalogTrack, getSharedCatalog } from "./audio-library.js";
+import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, getSeraphPlayTrack, fetchTrack, getSharedCatalogTrack, getSharedCatalog } from "./audio-library.js";
 import { fetchLibraryBooks, fetchBookPages, fetchPageSocial, likeBookPage, commentOnBookPage } from "./library-data.js";
 
 const splashStartedAt = Date.now();
@@ -2206,11 +2206,8 @@ async function boot() {
 
 boot();
 
-// Prefetch the Seraph catalog once the app has settled, so opening the Audio
-// Library paints from memory instead of waiting on 78 API pages. Respects the
-// API's own pacing (it goes through the same shared, throttled loader).
-if (typeof window !== "undefined") {
-  window.setTimeout(function () {
-    try { void ensureSharedCatalog(); } catch (_) {}
-  }, 1500);
-}
+// The Seraph catalog is deliberately NOT fetched here. Wale's rule: the app
+// loads all of it, but only while the Audio Library page is open. Opening the
+// library mounts #audio-library-root, and initEmbeddedSeraphTracks() runs the
+// whole sweep with a spinner and percentage; leaving the page stops it. Nothing
+// preloads Seraph from home, Listen, the hymn reader or Forms.

@@ -4,3 +4,4 @@ android/
 *.jks
 *.keystore
 .env*
+.build-web.lock
