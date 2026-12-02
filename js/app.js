@@ -31,6 +31,7 @@ import {
   saveLiveAudioRecordingOffline
 } from "./live-audio-offline.js";
 import { startLiveAudioListener } from "./live-audio-webrtc.js";
+import { beginLiveAudioRefresh, settleLiveAudioRefresh, shouldKeepLiveAudioStallGuard } from "./live-audio-refresh.js";
 import {
   mountAudioPlayer,
   prepareAudioPlayer,
@@ -105,7 +106,7 @@ function lookupSeraphPlayerTrack(slug) {
   return null;
 }
 let seraphEmbeddedRoot = null;
-const state = { hymns: [], publicContent: null, selectedSeraphTrackSlug: "", seraphNowPlaying: null, programmeInteractions: {}, programmeInteractionsAvailable: null, programmeVotesAvailable: null, programmeVotePending: {}, programmeDescriptionsExpanded: {}, programmeSelectedId: null, programmeCategoryFilter: "", serviceSelectedId: null, serviceAimId: null, liveAudioData: emptyLiveAudioData(), savedLiveAudioPrograms: getSavedLiveAudioPrograms(), savingLiveAudioIds: new Set(), liveAudioPlaybackUrl: "", liveAudioOfflinePlayback: false, seraphLibraryQuery: "", seraphPlayerReturnView: "listen", liveAudioOpenToken: 0, liveAudioLoading: false, liveAudioError: "", liveAudioJoinError: null, liveAudioQuery: "", liveAudioCategory: "", liveAudioProgramme: "", selectedLiveAudioProgramId: null, liveAudioStartedAt: null, liveAudioTimer: null, liveAudioPollTimer: null, liveAudioSegmentPollTimer: null, liveAudioSegmentRequest: false, liveAudioSegmentRequestToken: 0, liveAudioRequestToken: 0, liveAudioConnectToken: 0, liveAudioListener: null, liveAudioConnecting: false, liveAudioConnectionStatus: "", liveAudioStatusCode: "", liveAudioBroadcastOffline: false, liveAudioHasConnected: false, liveAudioCountRecorded: false, liveAudioEnding: false, liveAudioEndingTimer: null, liveAudioConnectWatchdog: null, liveAudioBurstSub: null, liveAudioBurstProgramId: "", liveAudioListenEventId: "", view: "home", readerReturnView: "home",    libraryBooks: [], libraryLoaded: false, bookDisclaimerVisible: false, bookDisclaimerTimer: null, bookId: null,bookPages: [], bookPagesLoaded: false, bookPageIndex: 0, bookPageSocial: null, bookPageLikedMap: {}, selectedNumber: null, query: "", category: "", searchOpen: false, settings: getSettings(), toastTimer: null };
+const state = { hymns: [], publicContent: null, selectedSeraphTrackSlug: "", seraphNowPlaying: null, programmeInteractions: {}, programmeInteractionsAvailable: null, programmeVotesAvailable: null, programmeVotePending: {}, programmeDescriptionsExpanded: {}, programmeSelectedId: null, programmeCategoryFilter: "", serviceSelectedId: null, serviceAimId: null, liveAudioData: emptyLiveAudioData(), savedLiveAudioPrograms: getSavedLiveAudioPrograms(), savingLiveAudioIds: new Set(), liveAudioPlaybackUrl: "", liveAudioOfflinePlayback: false, seraphLibraryQuery: "", seraphPlayerReturnView: "listen", liveAudioOpenToken: 0, liveAudioLoading: false, liveAudioError: "", liveAudioJoinError: null, liveAudioQuery: "", liveAudioCategory: "", liveAudioProgramme: "", selectedLiveAudioProgramId: null, liveAudioStartedAt: null, liveAudioTimer: null, liveAudioPollTimer: null, liveAudioSegmentPollTimer: null, liveAudioSegmentRequest: false, liveAudioSegmentRequestToken: 0, liveAudioRequestToken: 0, liveAudioRequestsInFlight: 0, liveAudioConnectToken: 0, liveAudioListener: null, liveAudioConnecting: false, liveAudioConnectionStatus: "", liveAudioStatusCode: "", liveAudioBroadcastOffline: false, liveAudioHasConnected: false, liveAudioCountRecorded: false, liveAudioEnding: false, liveAudioEndingTimer: null, liveAudioConnectWatchdog: null, liveAudioBurstSub: null, liveAudioBurstProgramId: "", liveAudioListenEventId: "", view: "home", readerReturnView: "home",    libraryBooks: [], libraryLoaded: false, bookDisclaimerVisible: false, bookDisclaimerTimer: null, bookId: null,bookPages: [], bookPagesLoaded: false, bookPageIndex: 0, bookPageSocial: null, bookPageLikedMap: {}, selectedNumber: null, query: "", category: "", searchOpen: false, settings: getSettings(), toastTimer: null };
 
 try { state.query = localStorage.getItem("lightbearer-search") || ""; state.searchOpen = Boolean(state.query); } catch (error) {}
 
@@ -1411,8 +1412,10 @@ function navigate(view, category) {
   main.focus({ preventScroll: true });
   if (view === "listen") {
     if (navigator.onLine !== false) {
-      void refreshLiveAudioData();
+      // Start the poller first: it cancels any in-flight refresh by bumping the
+      // request token, so it must not run after the refresh we just fired.
       startLiveAudioRefresh();
+      void refreshLiveAudioData();
     } else {
       stopLiveAudioRefresh();
       state.liveAudioLoading = false;
@@ -1444,8 +1447,7 @@ function beginLiveAudioTimer() {
 }
 
 async function refreshLiveAudioData() {
-  const requestToken = ++state.liveAudioRequestToken;
-  state.liveAudioLoading = true;
+  const requestToken = beginLiveAudioRefresh(state);
   state.liveAudioError = "";
   let loadTimer = null;
   // Hard stall guard. If a refresh is superseded (or the church service simply
@@ -1493,23 +1495,21 @@ async function refreshLiveAudioData() {
       : "Live Audio could not load. Check your connection and try again.";
   } finally {
     if (loadTimer !== null) window.clearTimeout(loadTimer);
-    window.clearTimeout(stallGuard);
-    if (requestToken === state.liveAudioRequestToken) {
-      state.liveAudioLoading = false;
-      if (state.view === "listen") {
-        if (state.selectedLiveAudioProgramId && state.liveAudioListener &&
-            state.liveAudioStatusCode !== "ended") {
-          const program = state.liveAudioData.programs.find(item =>
-            item.id === state.selectedLiveAudioProgramId
-          );
-          const audio = main.querySelector("[data-live-audio-player]");
-          if (program && audio) {
-            audio.dataset.liveAudioSegments = JSON.stringify(program.liveSegments || []);
-            mountAudioPlayer(audio, audio.closest(".audio-listener-player"));
-          }
-        } else {
-          render();
+    const settled = settleLiveAudioRefresh(state, requestToken);
+    if (!shouldKeepLiveAudioStallGuard(settled)) window.clearTimeout(stallGuard);
+    if (settled.clearLoading && state.view === "listen") {
+      if (state.selectedLiveAudioProgramId && state.liveAudioListener &&
+          state.liveAudioStatusCode !== "ended") {
+        const program = state.liveAudioData.programs.find(item =>
+          item.id === state.selectedLiveAudioProgramId
+        );
+        const audio = main.querySelector("[data-live-audio-player]");
+        if (program && audio) {
+          audio.dataset.liveAudioSegments = JSON.stringify(program.liveSegments || []);
+          mountAudioPlayer(audio, audio.closest(".audio-listener-player"));
         }
+      } else {
+        render();
       }
     }
   }
@@ -2407,8 +2407,8 @@ if (window.matchMedia) {
 window.addEventListener("online", function () {
   if (state.view !== "listen") return;
   state.liveAudioError = "";
-  void refreshLiveAudioData();
   startLiveAudioRefresh();
+  void refreshLiveAudioData();
 });
 
 async function openProgrammeFromLink() {
