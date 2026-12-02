@@ -46,7 +46,7 @@ import {
   toggleAudioPlayback
 } from "./live-audio-player.js";
 import { renderAudioLibraryPage, renderLiveAudioListener, renderLiveAudioPage, updateLiveAudioListener } from "./live-audio-views.js";
-import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, startSeraphBannerRotation, getSeraphPlayTrack, fetchTrack, getSharedCatalogTrack, getSharedCatalog } from "./audio-library.js";
+import { initAudioLibrary, initEmbeddedSeraphTracks, renderAudioLibrarySection, renderSeraphPlayerPage, startSeraphBannerRotation, getSeraphPlayTrack, fetchTrack, getSharedCatalogTrack, getSharedCatalog, readSeraphPlayMode, writeSeraphPlayMode, seraphStepIndex, seraphSlugAt, SERAPH_PLAY_MODES } from "./audio-library.js";
 import { fetchLibraryBooks, fetchBookPages, fetchPageSocial, likeBookPage, commentOnBookPage } from "./library-data.js";
 
 const splashStartedAt = Date.now();
@@ -1970,24 +1970,42 @@ document.addEventListener("click", function (event) {
     const backTo = state.seraphPlayerReturnView === "audio-library" ? "audio-library" : "listen";
     navigate(backTo, backTo === "listen" ? state.liveAudioCategory : "");
   }
-  else if (action === "seraph-play-toggle") {
-    // Seraph's API publishes no stream URL, so playback lives in their own
-    // embed. This asks the embed to play/pause and, if it ignores the message,
-    // the user finishes in the embed's controls right underneath.
-    const frame = document.querySelector(".audio-seraph-embed iframe");
-    const playing = target.getAttribute("data-playing") === "true";
-    if (frame && frame.contentWindow) {
-      try {
-        frame.contentWindow.postMessage({ method: playing ? "pause" : "play" }, "*");
-        frame.contentWindow.postMessage(playing ? "pause" : "play", "*");
-      } catch (_) {}
-      if (!playing && frame.scrollIntoView) frame.scrollIntoView({ behavior: "smooth", block: "center" });
+  else if (action === "seraph-mode") {
+    // Modes set what Next does. Seraph's official embed is cross-origin with no
+    // player API and no end-of-track event, so Lightbearer cannot auto-advance
+    // or command playback inside it. Switching mode must not reload the iframe
+    // (that would stop the sound), so this only updates state and the Next
+    // button in place.
+    const page = target.closest("[data-seraph-player-page]");
+    const mode = writeSeraphPlayMode(target.dataset.mode || "");
+    const buttons = page ? Array.prototype.slice.call(page.querySelectorAll('[data-action="seraph-mode"]')) : [];
+    buttons.forEach(function (button) {
+      const on = button.dataset.mode === mode;
+      button.classList.toggle("is-on", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (page) {
+      page.setAttribute("data-seraph-play-mode", mode);
+      const hint = page.querySelector("[data-seraph-mode-hint]");
+      const meta = SERAPH_PLAY_MODES.filter(function (item) { return item.id === mode; })[0];
+      if (hint && meta) hint.textContent = meta.hint;
+      const index = Number(page.dataset.seraphIndex);
+      const count = Number(page.dataset.seraphCount);
+      const stepIndex = seraphStepIndex(mode, index, count);
+      const slug = stepIndex >= 0 ? seraphSlugAt(stepIndex) : "";
+      const nextButton = page.querySelector('[data-action="seraph-next"]');
+      if (nextButton) {
+        const label = mode === "repeat-one" ? "Replay" : "Next";
+        nextButton.dataset.slug = slug;
+        nextButton.dataset.label = label;
+        nextButton.disabled = !slug;
+        nextButton.setAttribute("aria-disabled", slug ? "false" : "true");
+        nextButton.setAttribute("aria-label", slug ? (mode === "repeat-one" ? "Replay this track" : "Play the next track") : "No more tracks in this mode");
+        const text = nextButton.querySelector("span");
+        if (text) text.textContent = label;
+      }
+      page.setAttribute("data-seraph-next-slug", slug);
     }
-    target.setAttribute("data-playing", playing ? "false" : "true");
-    target.setAttribute("aria-label", playing ? "Play in the Seraph Media player" : "Pause in the Seraph Media player");
-    target.innerHTML = playing
-      ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.2-6.8c.6-.4.6-1.4 0-1.8L9.6 4.3c-.7-.4-1.6.1-1.6.9Z"/></svg>'
-      : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></svg>';
   }
   else if (action === "seraph-next") {
     const slug = target.dataset.slug;

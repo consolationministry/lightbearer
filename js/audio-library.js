@@ -603,90 +603,132 @@ function readSeraphLikes() {
   } catch (_) { return []; }
 }
 
-export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 0, total = 0, backLabel = "Back to Listen" } = {}) {
+// Playback modes for the Seraph player page. Seraph's official embed is
+// cross-origin and exposes no player API or end-of-track event (the embed page
+// has no postMessage listener and posts nothing back), so Lightbearer cannot
+// start or stop the sound inside it or know when a track finishes. These modes
+// therefore control the one thing Lightbearer genuinely can: what the Next
+// button does, and where in the catalog it stops.
+export const SERAPH_PLAY_MODES = [
+  { id: "play-once", label: "Play once", hint: "Plays this track, then Next moves on. Stops at the end of the catalog." },
+  { id: "play-all", label: "Play all", hint: "Next keeps going through the whole catalog and wraps back to the start." },
+  { id: "repeat-one", label: "Repeat one", hint: "Stays on this track: Next replays it instead of moving on." }
+];
+export const SERAPH_PLAY_MODE_KEY = "lightbearer-seraph-play-mode";
+export const DEFAULT_SERAPH_PLAY_MODE = "play-all";
+
+export function normalizeSeraphPlayMode(value) {
+  const found = SERAPH_PLAY_MODES.filter(function (mode) { return mode.id === value; })[0];
+  return found ? found.id : DEFAULT_SERAPH_PLAY_MODE;
+}
+
+export function readSeraphPlayMode() {
+  try { return normalizeSeraphPlayMode(localStorage.getItem(SERAPH_PLAY_MODE_KEY)); }
+  catch (_) { return DEFAULT_SERAPH_PLAY_MODE; }
+}
+
+export function writeSeraphPlayMode(value) {
+  const mode = normalizeSeraphPlayMode(value);
+  try { localStorage.setItem(SERAPH_PLAY_MODE_KEY, mode); } catch (_) {}
+  return mode;
+}
+
+// Where Next goes for a mode. Returns the catalog index to open, or -1 when the
+// mode says stop (play once, on the last track).
+export function seraphStepIndex(mode, index, count) {
+  const total = Number(count) || 0;
+  const at = Number(index);
+  if (!total || at < 0 || at >= total) return -1;
+  const safeMode = normalizeSeraphPlayMode(mode);
+  if (safeMode === "repeat-one") return at;
+  if (safeMode === "play-once") return at + 1 < total ? at + 1 : -1;
+  return (at + 1) % total;
+}
+
+export function seraphSlugAt(index) {
+  const catalog = readSeraphCatalog();
+  const at = Number(index);
+  if (!Number.isInteger(at) || at < 0 || at >= catalog.length) return "";
+  const item = catalog[at];
+  return item && item.slug ? String(item.slug) : "";
+}
+
+export function renderSeraphPlayerPage({ track = null, trackSlug = "", loaded = 0, total = 0, backLabel = "Back to Listen", playMode = "" } = {}) {
   const t = track && track.slug === trackSlug ? track : null;
-  const back = '<button type="button" class="audio-listener-back audio-seraph-back" data-action="back-to-live-audio" aria-label="' + escapeHtml(backLabel) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 7-5 5 5 5"/></svg></button>';
-  // Same header and page chrome as the church player page, so Seraph audio
-  // opens on the app's own full-screen player instead of Seraph's site chrome.
-  // Playback itself stays inside Seraph's official embed: their API returns
-  // slug/title/artist/duration/image/embed_url only, with no stream URL, so the
-  // embed is the authorised playback route and cannot be replaced by an
-  // <audio> element without a stream Seraph has not published.
-  const header = '<header class="audio-listener-header">' + back +
-    '<div class="audio-listener-brand"><img src="./assets/church-logo-placeholder.png" alt=""><span><strong>C&amp;S Bible Church</strong><small>Lightbearer audio player</small></span></div>' +
-    '<button class="audio-listener-header-profile" type="button" data-action="navigate" data-view="settings" aria-label="Open profile and settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button></header>';
+  const mode = playMode ? normalizeSeraphPlayMode(playMode) : readSeraphPlayMode();
+  const back = '<button type="button" class="audio-listener-back audio-seraph-back" data-action="back-to-live-audio" aria-label="' + escapeHtml(backLabel) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 7-5 5 5 5"/></svg></button>';
   if (!t) {
-    return '<section class="audio-listener-page audio-seraph-page" data-testid="seraph-player-page" data-seraph-missing="true">' + header +
+    return '<section class="audio-listener-page audio-seraph-page" data-testid="seraph-player-page" data-seraph-missing="true">' +
+      '<div class="audio-seraph-topbar">' + back + '<span class="audio-seraph-topbar-tag">Seraph Media</span></div>' +
       '<div class="audio-listener-content"><div class="audio-listener-body">' +
       (loaded > 0 && total > loaded
         ? '<p class="audio-library-streaming" role="status">Loading the full Seraph catalog (' + loaded + ' of ' + total + ' loaded).</p>'
         : '<p class="audio-library-streaming" role="alert">That track is not in the loaded Seraph catalog yet.</p>') +
       '</div></div></section>';
   }
+
+  // Playback stays inside Seraph's official embed. Their API publishes
+  // slug/title/artist/duration/image/embed_url only (no stream URL), and the
+  // embed page is a self-contained cross-origin document, so it is the
+  // authorised media engine and cannot be replaced with an <audio> element.
+  // That also means the app cannot drive it: the player below is the real one.
   const catalog = readSeraphCatalog();
   const index = catalog.findIndex(function (item) { return item && item.slug === t.slug; });
-  const nextTrack = index >= 0 && catalog.length > 1 ? catalog[(index + 1) % catalog.length] : null;
-  const nextSlug = nextTrack && nextTrack.slug ? String(nextTrack.slug) : "";
+  const count = catalog.length;
+  const stepIndex = seraphStepIndex(mode, index, count);
+  const nextSlug = stepIndex >= 0 ? seraphSlugAt(stepIndex) : "";
+  const nextLabel = mode === "repeat-one" ? "Replay" : "Next";
   const likes = readSeraphLikes();
   const liked = likes.indexOf(String(t.slug)) >= 0;
-
-  // Rotating banner: the track's own artwork first, then neighbours from the
-  // same catalog, so the top of the player rolls like the church player banner.
-  const bannerImages = [];
-  if (t.image_url) bannerImages.push({ src: t.image_url, title: t.title });
-  for (let step = 1; step <= 4 && bannerImages.length < 4 && catalog.length > 1; step += 1) {
-    const peer = catalog[(index >= 0 ? index + step : step) % catalog.length];
-    if (peer && peer.image_url && String(peer.image_url) !== String(t.image_url)) {
-      bannerImages.push({ src: peer.image_url, title: peer.title || "" });
-    }
-  }
-  const slides = bannerImages.map(function (item, i) {
-    return '<div class="audio-seraph-banner-slide' + (i === 0 ? ' is-current' : '') + '">' +
-      '<img src="' + escapeHtml(item.src) + '" alt="' + escapeHtml(item.title || t.title) + '" loading="' + (i === 0 ? 'eager' : 'lazy') + '" referrerpolicy="no-referrer">' +
-      '</div>';
-  }).join("");
-  const dots = bannerImages.length > 1
-    ? '<div class="audio-seraph-banner-dots" aria-hidden="true">' + bannerImages.map(function (_, i) {
-        return '<i class="' + (i === 0 ? "is-current" : "") + '"></i>';
-      }).join("") + '</div>'
+  const art = t.image_url
+    ? '<div class="audio-seraph-hero" aria-hidden="true"><img src="' + escapeHtml(t.image_url) + '" alt="" loading="eager" referrerpolicy="no-referrer"></div>'
     : "";
-  const banner = '<div class="audio-seraph-banner" data-seraph-banner data-slides="' + bannerImages.length + '">' +
-    (slides || '<div class="audio-seraph-banner-slide is-current"><img src="./assets/church-logo-placeholder.png" alt="" loading="eager"></div>') +
-    '<div class="audio-seraph-banner-shade"></div>' +
-    '<span class="audio-seraph-banner-tag">SERAPH MEDIA</span>' + dots + '</div>';
+  const meta = [t.artist, t.duration].filter(Boolean)
+    .map(function (value) { return escapeHtml(String(value)); }).join(" \u00b7 ");
 
-  const details = [t.type, t.duration, t.release_year].filter(Boolean)
-    .map(function (value) { return '<span>' + escapeHtml(String(value)) + '</span>'; }).join("");
-  const playIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.2-6.8c.6-.4.6-1.4 0-1.8L9.6 4.3c-.7-.4-1.6.1-1.6.9Z"/></svg>';
-  const nextIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5l9 7-9 7V5Z"/><path d="M19 5v14"/></svg>';
-  const heartIcon = '<svg viewBox="0 0 24 24" fill="' + (liked ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 5.9a5.1 5.1 0 0 0-7.2 0L12 7.5l-1.6-1.6a5.1 5.1 0 1 0-7.2 7.2L12 21.6l8.8-8.5a5.1 5.1 0 0 0 0-7.2Z"/></svg>';
-  const shareIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>';
+  const nextIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5l9 7-9 7V5Z"/><path d="M19 5v14"/></svg>';
+  const replayIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5V10h5.5"/></svg>';
+  const heartIcon = '<svg viewBox="0 0 24 24" fill="' + (liked ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 5.9a5.1 5.1 0 0 0-7.2 0L12 7.5l-1.6-1.6a5.1 5.1 0 1 0-7.2 7.2L12 21.6l8.8-8.5a5.1 5.1 0 0 0 0-7.2Z"/></svg>';
+  const shareIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>';
 
-  const controls = '<div class="audio-seraph-controls" role="group" aria-label="Track controls">' +
-      '<button type="button" class="audio-seraph-control audio-seraph-like' + (liked ? ' is-on' : '') + '" data-action="seraph-like" data-slug="' + escapeHtml(t.slug) + '" aria-pressed="' + (liked ? "true" : "false") + '" aria-label="' + (liked ? "Remove from favourites" : "Save to favourites") + '">' + heartIcon + '</button>' +
-      '<button type="button" class="audio-seraph-control audio-seraph-play" data-action="seraph-play-toggle" aria-label="Play or pause in the Seraph Media player">' + playIcon + '</button>' +
-      '<button type="button" class="audio-seraph-control audio-seraph-next" data-action="seraph-next"' + (nextSlug ? ' data-slug="' + escapeHtml(nextSlug) + '"' : ' disabled') + ' aria-label="Play the next track">' + nextIcon + '</button>' +
-      '<button type="button" class="audio-seraph-control audio-seraph-share" data-action="seraph-share" data-slug="' + escapeHtml(t.slug) + '" data-url="' + escapeHtml(t.url || "https://www.seraphmedia.com.ng/") + '" data-title="' + escapeHtml(t.title) + '" aria-label="Share this track">' + shareIcon + '</button>' +
+  const modes = SERAPH_PLAY_MODES.map(function (item) {
+    const on = item.id === mode;
+    return '<button type="button" class="audio-seraph-mode' + (on ? ' is-on' : '') + '" data-action="seraph-mode" data-mode="' + item.id + '"' +
+      ' aria-pressed="' + (on ? "true" : "false") + '" title="' + escapeHtml(item.hint) + '">' + escapeHtml(item.label) + '</button>';
+  }).join("");
+
+  const modeHint = (SERAPH_PLAY_MODES.filter(function (item) { return item.id === mode; })[0] || SERAPH_PLAY_MODES[1]).hint;
+
+  return '<section class="audio-listener-page audio-seraph-page audio-seraph-stage" data-testid="seraph-player-page"' +
+      ' data-seraph-player-page data-seraph-slug="' + escapeHtml(t.slug) + '"' +
+      ' data-seraph-index="' + index + '" data-seraph-count="' + count + '"' +
+      ' data-seraph-play-mode="' + mode + '" data-seraph-next-slug="' + escapeHtml(nextSlug) + '">' +
+    '<div class="audio-seraph-topbar">' + back +
+      '<span class="audio-seraph-topbar-tag">Seraph Media player</span>' +
+      '<a class="audio-seraph-topbar-link" href="' + escapeHtml(t.url || "https://www.seraphmedia.com.ng/") + '" target="_blank" rel="noopener noreferrer">Open on Seraph</a>' +
     '</div>' +
-    '<p class="audio-seraph-controls-note">Sound plays in Seraph Media’s official player below. Lightbearer handles favourites, next track and sharing.</p>';
-
-  return '<section class="audio-listener-page audio-seraph-page" data-testid="seraph-player-page" data-seraph-slug="' + escapeHtml(t.slug) + '" data-next-slug="' + escapeHtml(nextSlug) + '">' +
-    header +
-    '<div class="audio-listener-content">' +
-      banner +
-      '<div class="audio-seraph-head">' +
-        '<h1>' + escapeHtml(t.title) + '</h1>' +
-        (t.artist ? '<p class="audio-listener-speaker">' + escapeHtml(t.artist) + '</p>' : '') +
-        '<div class="audio-listener-details"><span class="audio-listener-category">Seraph Media</span>' + details + '</div>' +
+    '<div class="audio-seraph-stage-frame">' +
+      '<iframe class="audio-seraph-frame-iframe" title="' + escapeHtml(t.title) + ' - Seraph Media player" src="' + escapeHtml(t.embed_url) + '"' +
+      ' allow="autoplay; encrypted-media; fullscreen" allowfullscreen loading="eager" referrerpolicy="no-referrer"></iframe>' +
+      art +
+    '</div>' +
+    '<div class="audio-seraph-deck">' +
+      '<p class="audio-seraph-deck-title">' + escapeHtml(t.title) + '</p>' +
+      (meta ? '<p class="audio-seraph-deck-meta">' + meta + '</p>' : '') +
+      '<div class="audio-seraph-modes" role="group" aria-label="Playback mode">' + modes + '</div>' +
+      '<p class="audio-seraph-mode-hint" data-seraph-mode-hint>' + escapeHtml(modeHint) + '</p>' +
+      '<div class="audio-seraph-actions">' +
+        '<button type="button" class="audio-seraph-action audio-seraph-action-like' + (liked ? ' is-on' : '') + '" data-action="seraph-like" data-slug="' + escapeHtml(t.slug) + '" aria-pressed="' + (liked ? "true" : "false") + '" aria-label="' + (liked ? "Remove from favourites" : "Save to favourites") + '">' + heartIcon + '</button>' +
+        '<button type="button" class="audio-seraph-action audio-seraph-action-next" data-action="seraph-next"' +
+          ' data-slug="' + escapeHtml(nextSlug) + '" data-label="' + nextLabel + '"' +
+          (nextSlug ? '' : ' disabled aria-disabled="true"') + ' aria-label="' + (nextSlug ? (mode === "repeat-one" ? "Replay this track" : "Play the next track") : "No more tracks in this mode") + '">' +
+          (mode === "repeat-one" ? replayIcon : nextIcon) + '<span>' + nextLabel + '</span></button>' +
+        '<button type="button" class="audio-seraph-action audio-seraph-action-share" data-action="seraph-share" data-slug="' + escapeHtml(t.slug) + '" data-url="' + escapeHtml(t.url || "https://www.seraphmedia.com.ng/") + '" data-title="' + escapeHtml(t.title) + '" aria-label="Share this track">' + shareIcon + '</button>' +
       '</div>' +
-      controls +
-      '<p class="audio-seraph-credit">Audio courtesy of <a href="https://www.seraphmedia.com.ng/" target="_blank" rel="noopener noreferrer">Seraph Media - seraphmedia.com.ng</a>. Used with permission.</p>' +
-      '<section class="audio-player audio-listener-player audio-seraph-player" aria-label="Seraph Media audio player">' +
-        '<div class="audio-listener-player-heading"><span class="audio-listener-recorded">PLAYING FROM SERAPH MEDIA</span><span class="audio-listener-player-caption">Official Seraph player</span></div>' +
-        '<div class="audio-seraph-embed"><iframe title="' + escapeHtml(t.title) + '" src="' + escapeHtml(t.embed_url) + '" allow="autoplay; encrypted-media" allowfullscreen loading="eager" referrerpolicy="no-referrer"></iframe></div>' +
-        '<p class="audio-player-note">Seraph Media’s API publishes no direct stream URL, so playback stays in their player. <a href="' + escapeHtml(t.url || "https://www.seraphmedia.com.ng/") + '" target="_blank" rel="noopener noreferrer">Open on Seraph Media</a></p>' +
-      '</section>' +
-    '</div></section>';
+      '<p class="audio-seraph-note">Sound plays in Seraph Media\u2019s own player above. It reports no track-end event, so these modes set what Next plays.</p>' +
+      '<p class="audio-seraph-credit">Audio courtesy of <a href="https://www.seraphmedia.com.ng/" target="_blank" rel="noopener noreferrer">Seraph Media</a>. Used with permission.</p>' +
+    '</div>' +
+  '</section>';
 }
 
 // Rotates the player banner every few seconds. Safe to call after every render.
@@ -1088,23 +1130,35 @@ function setupStandaloneSeraphPlayer() {
     } else if (action === "seraph-next") {
       const nextSlug = target.dataset.slug;
       if (nextSlug) open(nextSlug);
-    } else if (action === "seraph-play-toggle") {
-      // Seraph publishes no stream URL, so playback stays in their embed and
-      // this asks the embed to play or pause; their own controls sit below.
-      const frame = document.querySelector(".audio-seraph-embed iframe");
-      const playing = target.getAttribute("data-playing") === "true";
-      if (frame && frame.contentWindow) {
-        try {
-          frame.contentWindow.postMessage({ method: playing ? "pause" : "play" }, "*");
-          frame.contentWindow.postMessage(playing ? "pause" : "play", "*");
-        } catch (_) {}
-        if (!playing && frame.scrollIntoView) frame.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (action === "seraph-mode") {
+      // Cross-origin embed with no player API and no end-of-track event, so the
+      // modes change what Next does rather than pretending to autoplay.
+      const page = target.closest("[data-seraph-player-page]");
+      const mode = writeSeraphPlayMode(target.dataset.mode || "");
+      if (page) {
+        Array.prototype.slice.call(page.querySelectorAll('[data-action="seraph-mode"]')).forEach(function (button) {
+          const on = button.dataset.mode === mode;
+          button.classList.toggle("is-on", on);
+          button.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+        page.setAttribute("data-seraph-play-mode", mode);
+        const hint = page.querySelector("[data-seraph-mode-hint]");
+        const meta = SERAPH_PLAY_MODES.filter(function (item) { return item.id === mode; })[0];
+        if (hint && meta) hint.textContent = meta.hint;
+        const stepIndex = seraphStepIndex(mode, Number(page.dataset.seraphIndex), Number(page.dataset.seraphCount));
+        const slug = stepIndex >= 0 ? seraphSlugAt(stepIndex) : "";
+        const nextButton = page.querySelector('[data-action="seraph-next"]');
+        if (nextButton) {
+          const label = mode === "repeat-one" ? "Replay" : "Next";
+          nextButton.dataset.slug = slug;
+          nextButton.disabled = !slug;
+          nextButton.setAttribute("aria-disabled", slug ? "false" : "true");
+          nextButton.setAttribute("aria-label", slug ? (mode === "repeat-one" ? "Replay this track" : "Play the next track") : "No more tracks in this mode");
+          const label2 = nextButton.querySelector("span");
+          if (label2) label2.textContent = label;
+        }
+        page.setAttribute("data-seraph-next-slug", slug);
       }
-      target.setAttribute("data-playing", playing ? "false" : "true");
-      target.setAttribute("aria-label", playing ? "Play in the Seraph Media player" : "Pause in the Seraph Media player");
-      target.innerHTML = playing
-        ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.2-6.8c.6-.4.6-1.4 0-1.8L9.6 4.3c-.7-.4-1.6.1-1.6.9Z"/></svg>'
-        : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></svg>';
     } else if (action === "seraph-like") {
       const slug = String(target.dataset.slug || "");
       const key = "lightbearer-seraph-likes";

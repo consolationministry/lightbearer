@@ -362,3 +362,284 @@ body.audio-seraph-page-mode .app-shell { background: #050a13 !important; }
 .audio-seraph-page .audio-seraph-banner { border-radius: 18px; margin-bottom: 14px; }
 .audio-seraph-page .audio-listener-content { min-height: calc(100vh - 64px); }
 }
+
+/* ===== v1.17.31: Seraph's official player IS the screen =====================
+   The embed is a cross-origin document Lightbearer cannot restyle, so the page
+   around it is made to disappear: one full-bleed surface in Seraph's own palette
+   (#15120d / cream / gold), the iframe edge to edge with no card, radius, border
+   or margin, and only our real controls (mode + Next + like + share) docked at
+   the bottom. Everything here is scoped to the Seraph player page. */
+body.audio-seraph-page-mode,
+body.audio-seraph-page-mode .app-shell,
+body.audio-seraph-page-mode .main-content {
+  background: #15120d !important;
+  overflow: hidden;
+}
+body.audio-seraph-page-mode .brand-header { display: none !important; }
+body.audio-seraph-page-mode .main-content {
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+body.audio-seraph-page-mode .app-shell {
+  width: 100% !important;
+  max-width: none !important;
+  padding-bottom: 0 !important;
+}
+
+.audio-listener-page.audio-seraph-page,
+.audio-seraph-page.audio-seraph-stage {
+  --seraph-paper: #15120d;
+  --seraph-ink: #f8efdc;
+  --seraph-muted: #c8bb9f;
+  --seraph-dim: #a99c82;
+  --seraph-line: #3a3125;
+  --seraph-gold: #e8c779;
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  overflow: hidden;
+  color: var(--seraph-ink) !important;
+  background: var(--seraph-paper) !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Slim top strip: back out, who is providing the audio, and the escape hatch to
+   Seraph's own site. Kept short so the player gets the height. */
+.audio-seraph-page .audio-seraph-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 14px;
+  background: #15120d;
+  border-bottom: 1px solid #2a2318;
+}
+.audio-seraph-page .audio-seraph-back {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  margin: 0;
+  color: #f4e9d4 !important;
+  background: #241d14 !important;
+  border: 1px solid #3a3125 !important;
+  border-radius: 12px;
+}
+.audio-seraph-page .audio-seraph-back svg { width: 20px; height: 20px; }
+.audio-seraph-page .audio-seraph-topbar-tag {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #e6d9bf;
+  font-size: .74rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.audio-seraph-page .audio-seraph-topbar-link {
+  flex: 0 0 auto;
+  color: var(--seraph-gold) !important;
+  font-size: .7rem;
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(232, 199, 121, .45);
+  padding-bottom: 1px;
+}
+
+/* The official player: fills every pixel between the strip and the deck. */
+.audio-seraph-page .audio-seraph-stage-frame {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  background: #15120d;
+  overflow: hidden;
+}
+.audio-seraph-page .audio-seraph-frame-iframe {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #15120d;
+  box-shadow: none !important;
+}
+/* Artwork in the embed's own dead space; never intercepts a tap meant for the
+   player underneath it. Hidden on short screens so it cannot sit over the
+   embed's controls. */
+.audio-seraph-page .audio-seraph-hero {
+  position: absolute;
+  inset: 210px 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 28px;
+  pointer-events: none;
+}
+.audio-seraph-page .audio-seraph-hero img {
+  width: min(56vw, 216px);
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 20px;
+  box-shadow: 0 26px 54px rgba(0, 0, 0, .6), 0 0 0 1px rgba(232, 199, 121, .16);
+  opacity: .96;
+}
+@media (max-height: 700px) { .audio-seraph-page .audio-seraph-hero { display: none; } }
+
+/* Bottom deck: the controls that actually work. */
+.audio-seraph-page .audio-seraph-deck {
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #1b160f 0%, #15120d 42%);
+  border-top: 1px solid #322a1d;
+}
+.audio-seraph-page .audio-seraph-deck-title {
+  margin: 0 !important;
+  color: var(--seraph-ink) !important;
+  font-size: 1.04rem;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.audio-seraph-page .audio-seraph-deck-meta {
+  margin: 4px 0 0 !important;
+  color: var(--seraph-muted) !important;
+  font-size: .78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.audio-seraph-page .audio-seraph-modes {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 12px 0 0;
+  padding: 4px;
+  background: #1e1911;
+  border: 1px solid #332b1f;
+  border-radius: 14px;
+}
+.audio-seraph-page .audio-seraph-mode {
+  min-height: 42px;
+  padding: 0 4px;
+  margin: 0;
+  color: #e0d3b8 !important;
+  background: transparent;
+  border: 0 !important;
+  border-radius: 10px;
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 750;
+  letter-spacing: .01em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.audio-seraph-page .audio-seraph-mode.is-on {
+  color: #241b0c !important;
+  background: linear-gradient(180deg, #f3d99f, #d9b566);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .38);
+}
+.audio-seraph-page .audio-seraph-mode-hint {
+  margin: 8px 0 0 !important;
+  color: var(--seraph-dim) !important;
+  font-size: .72rem;
+  line-height: 1.45;
+  text-align: center;
+}
+.audio-seraph-page .audio-seraph-actions {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+.audio-seraph-page .audio-seraph-action {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 54px;
+  min-height: 54px;
+  padding: 0 14px;
+  color: #f2e7d2 !important;
+  background: #211b12 !important;
+  border: 1px solid var(--seraph-line) !important;
+  border-radius: 999px !important;
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 750;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.audio-seraph-page .audio-seraph-action svg { width: 23px; height: 23px; }
+.audio-seraph-page .audio-seraph-action.is-on {
+  color: #f7dfa8 !important;
+  background: #2c2214 !important;
+  border-color: var(--seraph-gold) !important;
+}
+.audio-seraph-page .audio-seraph-action-next {
+  flex: 1 1 auto;
+  min-height: 56px;
+  color: #241b0c !important;
+  background: linear-gradient(180deg, #f3d99f, #d9b566) !important;
+  border: 1px solid #f3d99f !important;
+  font-size: .95rem;
+  font-weight: 850;
+  letter-spacing: .01em;
+}
+.audio-seraph-page .audio-seraph-action-next svg { width: 25px; height: 25px; }
+.audio-seraph-page .audio-seraph-action-next:disabled {
+  color: #9c9078 !important;
+  background: #211b12 !important;
+  border: 1px solid #3a3125 !important;
+  opacity: 1;
+}
+.audio-seraph-page .audio-seraph-note {
+  margin: 10px 0 0 !important;
+  color: var(--seraph-dim) !important;
+  font-size: .68rem;
+  line-height: 1.45;
+  text-align: center;
+  opacity: 1 !important;
+}
+.audio-seraph-page .audio-seraph-credit {
+  margin: 6px 0 0 !important;
+  color: var(--seraph-dim) !important;
+  font-size: .68rem;
+  line-height: 1.45;
+  text-align: center;
+  opacity: 1 !important;
+}
+.audio-seraph-page .audio-seraph-credit a {
+  color: var(--seraph-gold) !important;
+  font-weight: 700;
+  text-decoration: underline;
+}
+@media (min-width: 900px) {
+  .audio-seraph-page .audio-seraph-deck { padding: 18px max(24px, calc((100vw - 760px) / 2)) 22px; }
+}
