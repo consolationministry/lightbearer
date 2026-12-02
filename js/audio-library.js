@@ -500,7 +500,26 @@ export function ensureSharedCatalog({ force = false } = {}) {
   return catalogStore.promise;
 }
 
-export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loading = false, error = "", loaded = 0, total = 0, failedPages = [], slotOnly = false } = {}) {
+// The full catalog stays in memory, but the DOM only ever holds a window of
+// it. Painting 3,876 cards in one innerHTML (7.5 MB of markup) froze the
+// Android WebView for 12s+ on the released build; the tap looked dead. Callers
+// ask for the first ROW_BATCH rows and the mount appends the next window as the
+// reader scrolls, all from the same in-memory catalog (no network chunking).
+export const ROW_BATCH = 60;
+
+export function visibleTracks(tracks, filter = "", query = "") {
+  return cleanTracks(tracks).filter(function (track) {
+    return trackMatchesFilter(track, filter) && trackMatchesQuery(track, query);
+  });
+}
+
+export function renderMoreSentinel(shown, total) {
+  if (!(total > shown)) return "";
+  return '<div class="audio-library-more" data-seraph-more data-shown="' + shown + '" data-total="' + total + '" role="status">Showing ' +
+    Number(shown).toLocaleString() + " of " + Number(total).toLocaleString() + " tracks…</div>";
+}
+
+export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loading = false, error = "", loaded = 0, total = 0, failedPages = [], slotOnly = false, rowsLimit = Infinity } = {}) {
   const cleaned = cleanTracks(tracks);
   const counts = {
     all: cleaned.length,
@@ -515,8 +534,11 @@ export function renderEmbeddedTracks({ tracks = [], query = "", filter = "", loa
       ((error || (Array.isArray(failedPages) && failedPages.length)) ? ' <button type="button" class="audio-library-retry" data-audio-retry>Retry</button>' : "") + '</p>'
     : "";
   const progressHtml = loading ? seraphProgressHtml(loaded, total) : "";
-  const rows = list.map(renderTrackRow).join("");
-  const listHtml = slotOnly ? rows : '<div class="audio-library-list" aria-live="polite">' + rows + '</div>';
+  const limit = Number.isFinite(rowsLimit) ? Math.max(0, rowsLimit) : list.length;
+  const shown = limit < list.length ? list.slice(0, limit) : list;
+  const rows = shown.map(renderTrackRow).join("");
+  const moreHtml = renderMoreSentinel(shown.length, list.length);
+  const listHtml = (slotOnly ? rows : '<div class="audio-library-list" aria-live="polite">' + rows + '</div>') + moreHtml;
   // While the catalog streams in, show honest progress instead of a half-built
   // list. A complete list from a previous mount stays on screen and only gains
   // the progress strip, so nothing flickers or reflows underneath the reader.
@@ -751,7 +773,50 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
     view.failedPages = catalogStore.failedPages;
     view.error = catalogStore.error;
   }
-  function render() { root.innerHTML = renderEmbeddedTracks({ ...view, slotOnly }); }
+  function render() { root.innerHTML = renderEmbeddedTracks({ ...view, slotOnly, rowsLimit: ROW_BATCH }); armMore(); }
+
+  // Scroll window: the first ROW_BATCH rows are in the DOM; the rest are
+  // appended from the in-memory catalog as the sentinel approaches, one batch
+  // per frame, so no single paint can block the WebView thread.
+  let moreObserver = null;
+  let moreScheduled = false;
+  function stopMoreObserver() {
+    if (moreObserver) { try { moreObserver.disconnect(); } catch (_) {} moreObserver = null; }
+  }
+  function appendMore() {
+    moreScheduled = false;
+    const sentinel = root.querySelector("[data-seraph-more]");
+    if (!sentinel) { stopMoreObserver(); return; }
+    const list = visibleTracks(view.tracks, view.filter, view.query);
+    const shown = root.querySelectorAll(".audio-library-row").length;
+    const next = list.slice(shown, shown + ROW_BATCH);
+    if (!next.length) { stopMoreObserver(); sentinel.remove(); return; }
+    sentinel.insertAdjacentHTML("beforebegin", next.map(renderTrackRow).join(""));
+    const now = shown + next.length;
+    if (now >= list.length) { stopMoreObserver(); sentinel.remove(); return; }
+    sentinel.dataset.shown = String(now);
+    sentinel.textContent = "Showing " + now.toLocaleString() + " of " + list.length.toLocaleString() + " tracks…";
+  }
+  function armMore() {
+    stopMoreObserver();
+    const sentinel = root.querySelector("[data-seraph-more]");
+    if (!sentinel) return;
+    if (typeof IntersectionObserver !== "function") {
+      let guard = 0;
+      while (root.querySelector("[data-seraph-more]") && guard++ < 500) appendMore();
+      return;
+    }
+    moreObserver = new IntersectionObserver(function (entries) {
+      if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
+      if (moreScheduled) return;
+      moreScheduled = true;
+      appendMore();
+      // Re-arm: the sentinel usually stays on screen, and a fresh observer
+      // reports that immediately instead of waiting for a threshold crossing.
+      if (root.querySelector("[data-seraph-more]")) armMore();
+    }, { rootMargin: "900px 0px" });
+    try { moreObserver.observe(sentinel); } catch (_) {}
+  }
 
   // Paint synchronously from whatever is already in memory (session catalog or
   // the last complete snapshot) so the page never opens on an empty list.
@@ -759,7 +824,7 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
   syncFromStore();
   render();
 
-  root.addEventListener("click", (event) => {
+  const onRootClick = (event) => {
     const retry = event.target.closest("[data-audio-retry]");
     if (retry) { void api.refresh(); return; }
     const filterTab = event.target.closest("[data-audio-filter]");
@@ -782,7 +847,8 @@ export async function initEmbeddedSeraphTracks(root, initialQuery = "") {
       if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(nav);
       else if (typeof document !== "undefined" && document.dispatchEvent) document.dispatchEvent(nav);
     } catch (_) {}
-  });
+  };
+  root.addEventListener("click", onRootClick);
 
   const api = {
     setQuery(query) {

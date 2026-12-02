@@ -255,9 +255,11 @@ body.audio-library-mode .toast { bottom: calc(94px + env(safe-area-inset-bottom)
 #audio-library-root > .audio-library-seraph > .audio-filter-tabs,
 #audio-library-root > .audio-library-seraph > .audio-library-credit,
 #audio-library-root > .audio-library-seraph > .audio-library-streaming,
+#audio-library-root > .audio-library-seraph > .audio-library-more,
 #audio-library-root > .audio-library-seraph > .audio-library-empty {
   grid-column: 1 / -1;
 }
+.audio-library-more { padding: 14px 2px 4px; color: #8b99ae; font-size: .72rem; font-weight: 650; text-align: center; }
 #audio-library-root > .audio-library-seraph > .audio-library-seraph-heading { margin: 18px 0 10px; color: var(--ink); font-size: 1rem; font-weight: 800; }
 #audio-library-root > .audio-library-seraph > .audio-library-seraph-heading span { color: var(--muted); font-size: .8rem; font-weight: 600; }
 section#audio-library-root:not(.audio-library-seraph-slot) > .audio-library-seraph { display: block; }
