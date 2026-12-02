@@ -467,7 +467,12 @@ body.audio-seraph-page-mode .app-shell {
 .audio-seraph-page .audio-seraph-stage-frame {
   position: relative;
   flex: 1 1 auto;
-  min-height: 0;
+  /* A flex item with no intrinsic height collapses to 0 on an auto-height
+     page, which left the Seraph iframe at 0x0 (a blank dark box, no sound).
+     Give the stage a real height so the absolute iframe has something to fill. */
+  min-height: 320px;
+  height: 46vh;
+  max-height: 520px;
   width: 100%;
   background: #15120d;
   overflow: hidden;
