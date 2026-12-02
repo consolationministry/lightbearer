@@ -47,6 +47,21 @@ test("feed card header never shows the minister or venue", () => {
   assert.match(appSource, /const header = '<header class="public-program-post-header">/);
 });
 
+test("programme list renders the post cards, not the old schedule rows", () => {
+  // renderPublicPrograms must build the card feed from the snake_case public rows.
+  assert.match(appSource, /return '<div class="public-program-list">' \+ programs\.map\(function \(program\) \{/);
+  assert.match(appSource, /return renderProgrammeCard\(program, false\);/);
+  // The old Listen-style schedule rows read program.startDate, which public rows never have,
+  // so every row lost its date and printed a lone bullet.
+  assert.doesNotMatch(appSource, /service-schedule-day/);
+  assert.doesNotMatch(appSource, /service-schedule-row/);
+  assert.doesNotMatch(appSource, /program\.startDate/);
+});
+
+test("programme post keeps its card shell on the list and the detail page", () => {
+  assert.match(styleSource, /\.public-program-post \{ overflow: hidden; border: 1px solid var\(--line\); border-radius: 16px; background: var\(--surface\);/);
+});
+
 test("programme header date is a from-to range or a single date, in human form", () => {
   assert.match(appSource, /function programmeShortDate\(value\)/);
   assert.match(appSource, /const monthNames = \["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"\];/);
