@@ -838,12 +838,23 @@ iframe.audio-seraph-frame-iframe.audio-seraph-frame-iframe {
    track title/artist line, the playback-mode strip, the like/next/share deck and
    the repeated credit that sat below the embed are gone: Seraph's own card in
    the embed already shows the artwork, title, play button, timeline and credit.
-   The stage is sized to that card (it ends around 200px at phone width) so the
-   frame no longer leaves the tall dead band it did at 360px. */
+   Seraph's card does not stretch to fill a taller frame, so instead of leaving a
+   dark band we grow the card itself: the frame is taller and the embed is zoomed
+   to fill it, which makes the artwork and controls bigger rather than padding
+   the box. Sized to phone width, no overflow, full width. */
+section.audio-seraph-page,
+body.audio-seraph-page-mode {
+  --seraph-card-h: 302px;
+  --seraph-card-zoom: 1.34;
+}
+section.audio-seraph-page {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
 section.audio-seraph-page .audio-seraph-stage-frame {
   display: block !important;
   flex: 0 0 auto !important;
-  height: 232px !important;
+  width: 100% !important;
+  height: var(--seraph-card-h) !important;
   min-height: 0 !important;
   max-height: none !important;
   margin: 12px 0 0 !important;
@@ -858,12 +869,27 @@ section.audio-seraph-page .audio-seraph-frame-slot {
   min-height: 0 !important;
 }
 section.audio-seraph-page .seraph-frame-host { border-radius: 18px !important; overflow: hidden !important; }
+/* Zoom the embed so Seraph's card fills the taller frame instead of sitting in
+   a dark band. Width is divided by the same zoom so the card stays exactly full
+   width and never spills sideways. */
 body.audio-seraph-page-mode .seraph-frame-host > iframe,
 section.audio-seraph-page .seraph-frame-host > iframe {
-  width: 100% !important;
-  height: 100% !important;
+  width: calc(100% / var(--seraph-card-zoom, 1.34)) !important;
+  height: calc(var(--seraph-card-h, 302px) / var(--seraph-card-zoom, 1.34)) !important;
+  min-width: 0 !important;
   min-height: 0 !important;
+  max-width: none !important;
   max-height: none !important;
+  transform: scale(var(--seraph-card-zoom, 1.34));
+  transform-origin: top left;
   border-radius: 18px;
 }
-section.audio-seraph-page { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+/* Small phones: keep the same proportions but a touch shorter so the card plus
+   the top bar never pushes the page into a scroll. */
+@media (max-width: 380px) {
+  section.audio-seraph-page,
+  body.audio-seraph-page-mode {
+    --seraph-card-h: 272px;
+    --seraph-card-zoom: 1.22;
+  }
+}

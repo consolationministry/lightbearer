@@ -122,3 +122,18 @@ test("the player screen is styled full-width with no card margins or radius", ()
     assert.match(css, /\.audio-seraph-credit a \{[^}]*color: var\(--seraph-gold\) !important;/, file + " keeps the credit legible");
   }
 });
+
+test("the player page card is taller and grows Seraph's card to fill it", () => {
+  const css = read("css/audio-player.css");
+  // Taller than the old 232px card, driven by one variable.
+  assert.match(css, /--seraph-card-h:\s*302px/, "the card height is a single 302px token");
+  assert.match(css, /height:\s*var\(--seraph-card-h\)\s*!important/, "the frame takes the card height");
+  // The embed is zoomed to fill the frame instead of leaving a dark band, and
+  // its width is divided by the same zoom so it stays exactly full width.
+  assert.match(css, /--seraph-card-zoom:\s*1\.34/, "the embed zoom is a token");
+  assert.match(css, /width:\s*calc\(100% \/ var\(--seraph-card-zoom/, "iframe width is divided by the zoom");
+  assert.match(css, /transform:\s*scale\(var\(--seraph-card-zoom/, "iframe is scaled to fill the frame");
+  assert.match(css, /transform-origin:\s*top left/, "scaling grows from the top left so nothing drifts");
+  // Small phones get their own smaller card so the page never scrolls sideways.
+  assert.match(css, /@media \(max-width: 380px\)[\s\S]*--seraph-card-h:\s*272px/, "small phones keep a proportioned card");
+});
