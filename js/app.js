@@ -135,7 +135,9 @@ const iconPaths = {
   mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 5 9-5"/>',
   forms: '<path d="M7 3h7l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5"/><path d="M9 12h6M9 16h4"/>',
-  music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'
+  music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  play: '<path d="M8 5.4v13.2L19 12z"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>'
 };
 
 function icon(name, extraClass) {
@@ -371,8 +373,9 @@ function renderNav() {
   }).join("");
 }
 
-function renderSearchBar() {
-  return '<div class="search-panel"><form class="search-form" role="search" data-search-form><label class="sr-only" for="hymn-search">Search by hymn number, title, keyword, or first line</label>' + icon("search", "search-icon") + '<input id="hymn-search" type="search" inputmode="search" autocomplete="off" value="' + escapeHtml(state.query) + '" placeholder="Search number, title, first line…" data-testid="input-hymn-search"><button class="search-submit" type="submit" aria-label="Search hymns" data-testid="button-search-hymns">' + icon("arrowRight") + '</button></form></div>';
+function renderSearchBar(placeholder) {
+  const hint = placeholder || "Search number, title, first line…";
+  return '<div class="search-panel"><form class="search-form" role="search" data-search-form><label class="sr-only" for="hymn-search">Search by hymn number, title, keyword, or first line</label>' + icon("search", "search-icon") + '<input id="hymn-search" type="search" inputmode="search" autocomplete="off" value="' + escapeHtml(state.query) + '" placeholder="' + escapeHtml(hint) + '" data-testid="input-hymn-search"><button class="search-submit" type="submit" aria-label="Search hymns" data-testid="button-search-hymns">' + icon("arrowRight") + '</button></form></div>';
 }
 
 function renderHomeSearch() {
@@ -458,10 +461,14 @@ function renderHome() {
   } else {
     collection = '<div class="home-hymn-list" aria-live="polite">' + visibleHymns.map(homeHymn).join("") + '</div>';
   }
-  
-  const sidebar = '<aside class="hymn-sidebar" aria-label="Find a hymn"><div class="sidebar-card"><p class="sidebar-label">Explore the collection</p><div class="home-language">' + languageToggle() + '</div>' + renderHomeSearch() + '</div></aside>';
-  const reading = '<section class="reading-card" aria-label="Hymn collection"><div class="reading-card-heading"><div><p class="eyebrow">The hymnal</p><h2>' + (state.query ? "Search results" : "All hymns") + '</h2></div><span class="collection-count">' + visibleHymns.length + (visibleHymns.length === 1 ? " hymn" : " hymns") + '</span></div>' + collection + '</section>';
-  return '<section class="page home-page"><div class="home-library-layout">' + sidebar + reading + '</div></section>';
+
+  // The hymn page keeps its own dark "hymnal" layout: hero, then language chips
+  // and the always-visible search, then the numbered hymn cards. Everything is
+  // scoped by body.hymn-home-mode so the other views keep the light design.
+  const hero = '<header class="hymnal-hero hymn-page-hero"><p class="eyebrow">The hymnal</p><div class="hymn-hero-row"><h1 class="hymn-hero-title"><span class="hymn-hero-title-gold">All</span> hymns</h1><span class="collection-count">' + visibleHymns.length + (visibleHymns.length === 1 ? " hymn" : " hymns") + '</span></div>' + (state.query ? '<p class="hymn-hero-note">Results for “' + escapeHtml(state.query) + '”</p>' : '') + '</header>';
+  const sidebar = '<aside class="hymn-sidebar" aria-label="Find a hymn"><div class="sidebar-card"><p class="sidebar-label">Explore the collection</p><div class="home-language">' + languageToggle() + '</div>' + renderSearchBar("Search hymns") + '</div></aside>';
+  const reading = '<section class="reading-card" aria-label="Hymn collection">' + collection + '</section>';
+  return '<section class="page home-page hymn-page">' + hero + '<div class="home-library-layout">' + sidebar + reading + '</div><button class="hymn-fab" type="button" data-action="navigate" data-view="listen" aria-label="Open Listen" data-testid="button-hymn-listen">' + icon("music") + '</button></section>';
 }
 
 function renderHymnLibrary() {
@@ -959,7 +966,7 @@ function renderPublicServicePlansPage() {
 function homeHymn(hymn) {
   const number = displayHymnNumber(hymn);
   const title = currentHymnTitle(hymn);
-  return '<article class="home-hymn" data-testid="home-hymn-' + hymn.hymn_number + '"><header class="home-hymn-heading"><button class="home-hymn-open" type="button" data-action="open-hymn" data-number="' + hymn.hymn_number + '" aria-label="Open hymn ' + number + ': ' + escapeHtml(title) + '"><span class="hymn-number">' + number + '</span><span class="home-hymn-title">' + escapeHtml(title) + '</span></button></header></article>';
+  return '<article class="home-hymn" data-testid="home-hymn-' + hymn.hymn_number + '"><header class="home-hymn-heading"><button class="home-hymn-open" type="button" data-action="open-hymn" data-number="' + hymn.hymn_number + '" aria-label="Open hymn ' + number + ': ' + escapeHtml(title) + '"><span class="hymn-number">' + number + '</span><span class="home-hymn-title">' + escapeHtml(title) + '</span><span class="home-hymn-actions" aria-hidden="true"><span class="home-hymn-play">' + icon("play") + '</span><span class="home-hymn-chevron">' + icon("chevron") + '</span></span></button></header></article>';
 }
 
 function hymnAdjacent(number, direction) {
@@ -1143,6 +1150,8 @@ function aboutBody() {
 }
 
 function render() {
+  // The hymn page (view "home") is the only view with the dark hymnal shell.
+  document.body.classList.toggle("hymn-home-mode", state.view === "home");
   if ((state.view === "listen" || state.view === "audio-library") && state.selectedSeraphTrackSlug && !state.selectedLiveAudioProgramId) {
     const slug = state.selectedSeraphTrackSlug;
     const root = document.getElementById("audio-library-root");

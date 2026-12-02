@@ -695,3 +695,294 @@ html[data-theme="dark"] .reader-heading {
 @keyframes audio-library-spin { to { transform: rotate(360deg); } }
 .audio-library-progress-count { font-size: 0.85em; opacity: 0.75; }
 .audio-library-attribution { color: var(--muted, #6b7280); font-size: 0.9em; margin: 0.25rem 0 1rem; }
+
+/* ------------------------------------------------------------------
+   Hymn page ("hymnal") dark navy + gold shell.
+   Everything here is scoped to body.hymn-home-mode, which js/app.js
+   toggles only while state.view === "home". Other views, the hymn
+   reader and the admin screens keep the light Lightbearer design.
+   ------------------------------------------------------------------ */
+body.hymn-home-mode {
+  --hb-bg: #070e1c;
+  --hb-panel: #0d1830;
+  --hb-panel-2: #101d38;
+  --hb-line: rgba(255, 255, 255, .075);
+  --hb-line-gold: rgba(212, 178, 106, .22);
+  --hb-gold: #d9b978;
+  --hb-gold-bright: #f0d69b;
+  --hb-gold-deep: #b9944f;
+  --hb-ink: #eef2fa;
+  --hb-muted: #97a5bd;
+  background: var(--hb-bg);
+  color: var(--hb-ink);
+}
+
+body.hymn-home-mode .app-shell { background: var(--hb-bg); }
+
+/* header: dark bar, gold mark, church name */
+body.hymn-home-mode .brand-header {
+  border-bottom: 1px solid var(--hb-line-gold);
+  background: rgba(8, 16, 30, .92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--hb-ink);
+}
+body.hymn-home-mode .brand-name { color: var(--hb-ink); }
+body.hymn-home-mode .brand-subtitle { color: var(--hb-muted); }
+body.hymn-home-mode .brand-mark,
+body.hymn-home-mode .brand-header svg { color: var(--hb-gold); stroke: var(--hb-gold); }
+body.hymn-home-mode .brand-header .header-icon-button { color: var(--hb-gold); }
+
+body.hymn-home-mode .main-content { padding-top: 20px; }
+
+/* hero: plain heading block, gold "All", count pill on the right */
+body.hymn-home-mode .hymn-page-hero {
+  margin: 0 0 18px;
+  padding: 4px 2px 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--hb-ink);
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+body.hymn-home-mode .hymn-page-hero::after { display: none; }
+body.hymn-home-mode .hymn-page-hero .eyebrow {
+  margin: 0 0 8px;
+  color: var(--hb-gold);
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+body.hymn-home-mode .hymn-hero-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+body.hymn-home-mode .hymn-hero-title {
+  margin: 0;
+  color: var(--hb-ink);
+  font-family: var(--font-reading);
+  font-size: clamp(1.85rem, 7vw, 2.6rem);
+  line-height: 1.1;
+  letter-spacing: -.03em;
+}
+body.hymn-home-mode .hymn-hero-title-gold {
+  color: var(--hb-gold);
+  text-shadow: 0 0 26px rgba(217, 185, 120, .35);
+}
+body.hymn-home-mode .collection-count {
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  border: 1px solid var(--hb-line-gold);
+  border-radius: 999px;
+  color: var(--hb-gold-bright);
+  background: rgba(217, 185, 120, .1);
+  font-size: .74rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+body.hymn-home-mode .hymn-hero-note { margin: 8px 0 0; color: var(--hb-muted); font-size: .86rem; }
+
+/* panels */
+body.hymn-home-mode .sidebar-card,
+body.hymn-home-mode .reading-card {
+  border: 1px solid var(--hb-line);
+  border-radius: 20px;
+  background: var(--hb-panel);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
+}
+body.hymn-home-mode .sidebar-label {
+  margin: 0 0 12px;
+  color: var(--hb-gold);
+  font-family: var(--font-ui);
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+/* collection language chips */
+body.hymn-home-mode .home-language .language-toggle {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  width: 100%;
+  padding: 4px;
+  border: 1px solid var(--hb-line);
+  border-radius: 999px;
+  background: var(--hb-panel-2);
+}
+body.hymn-home-mode .home-language .language-toggle button {
+  flex: 1;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: var(--hb-muted);
+  background: transparent;
+  font-size: .82rem;
+  font-weight: 700;
+}
+body.hymn-home-mode .home-language .language-toggle button[aria-pressed="true"] {
+  color: #1a1409;
+  background: linear-gradient(135deg, var(--hb-gold-bright), var(--hb-gold-deep));
+  box-shadow: 0 6px 18px rgba(217, 185, 120, .28);
+}
+
+/* prominent search field */
+body.hymn-home-mode .home-page .search-form {
+  min-height: 54px;
+  padding: 5px 5px 5px 14px;
+  border: 1px solid var(--hb-line);
+  border-radius: 15px;
+  background: var(--hb-panel-2);
+  box-shadow: none;
+}
+body.hymn-home-mode .home-page .search-form:focus-within {
+  border-color: var(--hb-gold-deep);
+  box-shadow: 0 0 0 3px rgba(217, 185, 120, .16), 0 0 22px rgba(217, 185, 120, .18);
+}
+body.hymn-home-mode .home-page .search-form input {
+  height: 44px;
+  color: var(--hb-ink);
+  font-size: .92rem;
+}
+body.hymn-home-mode .home-page .search-form input::placeholder { color: var(--hb-muted); opacity: .85; }
+body.hymn-home-mode .home-page .search-submit {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: #1a1409;
+  background: linear-gradient(135deg, var(--hb-gold-bright), var(--hb-gold-deep));
+}
+body.hymn-home-mode .home-page .search-form > svg,
+body.hymn-home-mode .home-page .search-icon { color: var(--hb-muted); }
+
+/* hymn list cards: gold number badge, play, chevron */
+body.hymn-home-mode .home-hymn-list { gap: 11px; }
+body.hymn-home-mode .home-hymn {
+  border: 1px solid var(--hb-line);
+  border-radius: 18px;
+  background: var(--hb-panel);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .32);
+}
+body.hymn-home-mode .home-hymn:hover {
+  border-color: var(--hb-line-gold);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, .45), 0 0 20px rgba(217, 185, 120, .12);
+}
+body.hymn-home-mode .home-hymn-open { padding: 13px 15px; gap: 13px; }
+body.hymn-home-mode .home-hymn .hymn-number {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--hb-line-gold);
+  border-radius: 13px;
+  color: var(--hb-gold-bright);
+  background: rgba(217, 185, 120, .1);
+  font-size: .88rem;
+  font-weight: 800;
+}
+body.hymn-home-mode .home-hymn-title {
+  color: var(--hb-ink);
+  font-family: var(--font-reading);
+  font-size: 1.02rem;
+  font-weight: 650;
+}
+body.hymn-home-mode .home-hymn-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+}
+body.hymn-home-mode .home-hymn-play {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  border: 1px solid var(--hb-line-gold);
+  border-radius: 999px;
+  color: var(--hb-gold-bright);
+  background: rgba(217, 185, 120, .1);
+}
+body.hymn-home-mode .home-hymn-play svg { width: 15px; height: 15px; }
+body.hymn-home-mode .home-hymn-chevron { display: grid; place-items: center; color: var(--hb-muted); }
+body.hymn-home-mode .home-hymn-chevron svg { width: 17px; height: 17px; }
+
+body.hymn-home-mode .home-page .empty-state {
+  border-color: var(--hb-line);
+  color: var(--hb-muted);
+  background: var(--hb-panel);
+}
+body.hymn-home-mode .home-page .empty-state h2 { color: var(--hb-ink); }
+body.hymn-home-mode .home-page .button-secondary {
+  border-color: var(--hb-line-gold);
+  color: var(--hb-gold-bright);
+  background: rgba(217, 185, 120, .08);
+}
+
+/* floating music button */
+body.hymn-home-mode .hymn-fab {
+  position: fixed;
+  z-index: 8;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: #1a1409;
+  background: linear-gradient(135deg, var(--hb-gold-bright), var(--hb-gold-deep));
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .5), 0 0 26px rgba(217, 185, 120, .4);
+  cursor: pointer;
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+body.hymn-home-mode .hymn-fab:hover { transform: translateY(-2px); box-shadow: 0 18px 34px rgba(0, 0, 0, .55), 0 0 30px rgba(217, 185, 120, .5); }
+body.hymn-home-mode .hymn-fab svg { width: 24px; height: 24px; }
+
+/* bottom navigation in the dark shell */
+body.hymn-home-mode .bottom-nav {
+  border-top: 1px solid var(--hb-line-gold);
+  background: rgba(8, 16, 30, .95);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+body.hymn-home-mode .bottom-nav .nav-item { color: var(--hb-muted); }
+body.hymn-home-mode .bottom-nav .nav-item[aria-current="page"] {
+  color: var(--hb-gold);
+  background: rgba(217, 185, 120, .1);
+}
+
+@media (max-width: 700px) {
+  body.hymn-home-mode .main-content { padding: 16px 15px 26px; }
+  body.hymn-home-mode .sidebar-card { padding: 15px; }
+  body.hymn-home-mode .reading-card { padding: 14px; }
+}
+@media (max-width: 430px) {
+  body.hymn-home-mode .brand-header { background: rgba(8, 16, 30, .95); }
+  body.hymn-home-mode .hymn-page-hero { padding: 0 0 0 1px; }
+  body.hymn-home-mode .home-hymn-open { padding: 12px 13px; gap: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.hymn-home-mode .hymn-fab,
+  body.hymn-home-mode .hymn-fab:hover { transition: none; }
+}
+
+/* Fixes for the dark hymnal shell: the page entrance animation leaves a
+   transform on .page, which would make the floating music button position
+   against the whole scrolling page instead of the viewport. */
+body.hymn-home-mode .hymn-page { animation: none; transform: none; }
+
+/* Daily quote banner keeps its place on the hymn page, in the dark palette. */
+body.hymn-home-mode .quote-banner {
+  border: 1px solid var(--hb-line-gold);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(217, 185, 120, .09), rgba(217, 185, 120, .03));
+}
+body.hymn-home-mode .quote-banner-text { color: #e4e9f3; }
+body.hymn-home-mode .quote-banner-ref { color: var(--hb-gold); }
+
+/* Contrast touch-ups for the dark hymnal shell. */
+body.hymn-home-mode { --hb-muted: #a6b3c8; }
+body.hymn-home-mode .home-language .language-toggle button { color: #b7c2d5; }
+body.hymn-home-mode .bottom-nav .nav-item { color: #a6b3c8; }
+body.hymn-home-mode .bottom-nav { background: rgba(8, 16, 30, .98); }
