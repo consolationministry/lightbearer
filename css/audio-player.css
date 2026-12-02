@@ -703,3 +703,25 @@ body.audio-seraph-page-mode .app-shell {
   box-sizing: border-box;
 }
 .audio-seraph-page .audio-seraph-modes > * > * { max-width: 100%; }
+
+/* Every padded block on the player page is width:100%, so it must be
+   border-box or its own padding pushes it past the viewport (topbar 28px,
+   deck 32px, action row 16px over) and the right edge gets clipped. */
+.audio-seraph-page .audio-seraph-topbar,
+.audio-seraph-page .audio-seraph-deck,
+.audio-seraph-page .audio-seraph-actions,
+.audio-seraph-page .audio-seraph-modes { box-sizing: border-box; max-width: 100%; }
+
+/* Seraph's card is only about 160px tall, so a 46vh frame left a big empty
+   dark block under it. Sized to the card, still roomy on small phones. */
+.audio-seraph-page .audio-seraph-stage-frame,
+.audio-seraph-page .audio-seraph-frame-iframe {
+  height: 240px;
+  min-height: 210px;
+  max-height: 46vh;
+}
+
+/* The stage is a flex-grow item, so on an 840px-tall page it stretched to its
+   46vh cap while the Seraph iframe only needed 240px, leaving a dark hole
+   between the player and the deck. Pin it to its own size. */
+.audio-seraph-page .audio-seraph-stage-frame { flex: 0 0 auto; }
