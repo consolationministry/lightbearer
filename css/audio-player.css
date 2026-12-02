@@ -20,6 +20,14 @@
 
 #audio-player-mount { display: block; }
 
+/* While the player is open it owns the whole screen: the standalone page's own
+   header, footer and grid step aside so nothing of the library shows above it. */
+body.audio-player-open { background: #050a13 !important; }
+body.audio-player-open .audio-header,
+body.audio-player-open .audio-footer,
+body.audio-player-open #audio-library-root { display: none !important; }
+body.audio-player-open main { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+
 .audio-listener-page { max-width: 820px; }
 .audio-listener-card { overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow); }
 .audio-listener-art { display: grid; min-height: 220px; place-items: center; overflow: hidden; background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 22%, var(--surface-soft)), var(--surface-soft)); }
