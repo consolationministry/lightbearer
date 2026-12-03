@@ -1,11 +1,31 @@
-import { App } from "@capacitor/app";
-import { FileTransfer } from "@capacitor/file-transfer";
-import { Directory, Filesystem } from "@capacitor/filesystem";
-import { FileOpener } from "@capawesome-team/capacitor-file-opener";
 import { ANDROID_RELEASES_API, APP_VERSION } from "./version.js";
 
 // Admin-only in-app updater.
 //
+// The admin workspace ships as plain ES modules (no bundler and no import map on
+// either https://localhost inside the Capacitor WebView or GitHub Pages), so a
+// bare `import { App } from "@capacitor/app"` throws "Failed to resolve module
+// specifier" while the page is still parsing its module graph. That left the
+// whole admin app stuck on the "Loading admin workspace…" screen. The native
+// plugins are therefore read from the Capacitor bridge at call time, and the
+// filesystem Directory values are the bridge's own string constants.
+const DIRECTORY_CACHE = "CACHE";
+
+function capacitorPlugin(name) {
+  try {
+    const capacitor = typeof globalThis === "undefined" ? null : globalThis.Capacitor;
+    const plugins = capacitor && capacitor.Plugins;
+    const plugin = plugins && plugins[name];
+    return plugin && typeof plugin === "object" ? plugin : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function appPlugin() { return capacitorPlugin("App"); }
+function filesystemPlugin() { return capacitorPlugin("Filesystem"); }
+function fileTransferPlugin() { return capacitorPlugin("FileTransfer"); }
+function fileOpenerPlugin() { return capacitorPlugin("FileOpener"); }
 // The member app keeps using js/updates.js + js/native-updates.js untouched.
 // This module targets exactly one artefact: the signed admin APK published by
 // .github/workflows/android-release.yml (cns-lightbearer-admin.apk). It never
@@ -298,8 +318,9 @@ async function readInstalledVersion() {
   let version = APP_VERSION;
   let code = adminVersionCode(APP_VERSION);
   try {
-    if (typeof App !== "undefined" && App && typeof App.getInfo === "function") {
-      const info = await App.getInfo();
+    const app = appPlugin();
+    if (app && typeof app.getInfo === "function") {
+      const info = await app.getInfo();
       if (info && info.version) version = String(info.version);
       const buildCode = Number(info && info.build);
       if (Number.isFinite(buildCode) && buildCode > 0) code = buildCode;
@@ -416,7 +437,9 @@ function scheduleCheckIn(delayMs) {
 
 async function removePartialFile(path) {
   try {
-    await Filesystem.deleteFile({ path: path, directory: Directory.Cache });
+    const filesystem = filesystemPlugin();
+    if (!filesystem || typeof filesystem.deleteFile !== "function") return;
+    await filesystem.deleteFile({ path: path, directory: DIRECTORY_CACHE });
   } catch (error) {
     // Nothing to delete.
   }
@@ -424,9 +447,10 @@ async function removePartialFile(path) {
 
 async function abortNativeTransfer() {
   try {
-    if (typeof FileTransfer === "undefined" || !FileTransfer) return;
-    if (typeof FileTransfer.cancel === "function") await FileTransfer.cancel({});
-    else if (typeof FileTransfer.abort === "function") await FileTransfer.abort();
+    const transfer = fileTransferPlugin();
+    if (!transfer) return;
+    if (typeof transfer.cancel === "function") await transfer.cancel({});
+    else if (typeof transfer.abort === "function") await transfer.abort();
   } catch (error) {
     // The installed plugin has no abort; the download finishes into a file we
     // delete, and the installer is never opened.
@@ -460,12 +484,16 @@ export async function startAdminUpdate() {
   let listenerHandle = null;
   let uri = "";
   try {
-    const location = await Filesystem.getUri({ path: filename, directory: Directory.Cache });
+    const filesystem = filesystemPlugin();
+    const transfer = fileTransferPlugin();
+    if (!filesystem || typeof filesystem.getUri !== "function") throw new Error("Storage is unavailable in this build.");
+    if (!transfer || typeof transfer.downloadFile !== "function") throw new Error("The download plugin is unavailable in this build.");
+    const location = await filesystem.getUri({ path: filename, directory: DIRECTORY_CACHE });
     uri = location && location.uri ? location.uri : "";
     if (!uri) throw new Error("No writable cache location for the update file.");
     await removePartialFile(filename);
     try {
-      listenerHandle = await FileTransfer.addListener("progress", function (progress) {
+      listenerHandle = await transfer.addListener("progress", function (progress) {
         if (token !== transferToken) return;
         if (!progress) return;
         if (progress.type && progress.type !== "download") return;
@@ -478,7 +506,7 @@ export async function startAdminUpdate() {
     } catch (error) {
       listenerHandle = null;
     }
-    await FileTransfer.downloadFile({
+    await transfer.downloadFile({
       url: update.apkUrl,
       path: uri,
       progress: true,
@@ -494,7 +522,7 @@ export async function startAdminUpdate() {
       setState({ status: "cancelled", progress: { bytes: 0, total: 0, percent: 0 }, error: null });
       return getAdminUpdateState();
     }
-    const stat = await Filesystem.stat({ path: filename, directory: Directory.Cache });
+    const stat = await filesystem.stat({ path: filename, directory: DIRECTORY_CACHE });
     const check = validateDownloadedApk(stat, update.sizeBytes);
     if (!check.ok) {
       await removePartialFile(filename);
@@ -546,7 +574,9 @@ async function launchInstaller(uri, update, filename, size) {
   installedApkPath = uri;
   installedApkVersion = update.version;
   try {
-    await FileOpener.openFile({ path: uri, mimeType: "application/vnd.android.package-archive" });
+    const opener = fileOpenerPlugin();
+    if (!opener || typeof opener.openFile !== "function") throw new Error("The installer plugin is unavailable in this build.");
+    await opener.openFile({ path: uri, mimeType: "application/vnd.android.package-archive" });
     setState({
       status: "installer-open",
       error: null,
@@ -573,7 +603,9 @@ async function launchInstaller(uri, update, filename, size) {
 export async function retryAdminUpdate() {
   if (state.status === "installer-blocked" && installedApkPath && (!state.update || installedApkVersion === state.update.version)) {
     try {
-      await FileOpener.openFile({ path: installedApkPath, mimeType: "application/vnd.android.package-archive" });
+      const opener = fileOpenerPlugin();
+      if (!opener || typeof opener.openFile !== "function") throw new Error("The installer plugin is unavailable in this build.");
+      await opener.openFile({ path: installedApkPath, mimeType: "application/vnd.android.package-archive" });
       setState({ status: "installer-open", error: null });
       return getAdminUpdateState();
     } catch (error) {
@@ -873,9 +905,10 @@ export async function initializeAdminUpdates(options) {
         if (!state.update) checkAdminUpdate({ manual: false }).catch(function () {});
       });
     }
-    if (native && typeof App !== "undefined" && App && typeof App.addListener === "function") {
+    const app = native ? appPlugin() : null;
+    if (app && typeof app.addListener === "function") {
       try {
-        App.addListener("appStateChange", function (status) {
+        app.addListener("appStateChange", function (status) {
           if (!status || !status.isActive) return;
           if (state.status === "installer-open") {
             // The installer replaced the app or the person cancelled it; a new

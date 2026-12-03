@@ -38,26 +38,10 @@ function makeHarness(options = {}) {
     setItem: (key, value) => store.set(key, String(value)),
     removeItem: (key) => store.delete(key)
   };
-  const context = {
-    console,
-    fetch: (url, init) => {
-      calls.push(String(url));
-      return fetchImpl(String(url), init);
-    },
-    setTimeout,
-    clearTimeout,
-    setInterval: () => 0,
-    clearInterval: () => {},
-    localStorage,
-    window: {
-      Capacitor: {
-        isNativePlatform: () => options.native !== false,
-        getPlatform: () => "android"
-      },
-      addEventListener: () => {},
-      setTimeout
-    },
-    navigator: { onLine: true },
+  // The updater reads native plugins from the Capacitor bridge at call time
+  // (globalThis.Capacitor.Plugins), exactly like the real WebView. A bare
+  // `App`/`Filesystem`/... global is not enough and is what broke v1.17.49.
+  const bridgePlugins = {
     App: {
       getInfo: async () => ({
         version: options.installedVersion || versionModule.APP_VERSION,
@@ -83,7 +67,32 @@ function makeHarness(options = {}) {
         opened.push(input);
         if (options.openFile) await options.openFile(input);
       }
+    }
+  };
+  if (options.removePlugin) delete bridgePlugins[options.removePlugin];
+  const bridge = {
+    Plugins: bridgePlugins,
+    isNativePlatform: () => options.native !== false,
+    getPlatform: () => "android"
+  };
+  const context = {
+    console,
+    fetch: (url, init) => {
+      calls.push(String(url));
+      return fetchImpl(String(url), init);
     },
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    localStorage,
+    Capacitor: bridge,
+    window: {
+      Capacitor: bridge,
+      addEventListener: () => {},
+      setTimeout
+    },
+    navigator: { onLine: true },
     Directory: { Cache: "CACHE" },
     APP_VERSION: versionModule.APP_VERSION,
     ANDROID_RELEASES_API: versionModule.ANDROID_RELEASES_API
@@ -448,4 +457,38 @@ test("the admin app ships the updater, its styles and the installer permissions,
   assert.match(memberUpdater, /ANDROID_APK_ASSET as MEMBER_APK_ASSET/, "the member updater keeps its own asset");
   assert.match(memberUpdater, /: MEMBER_APK_ASSET;/, "the member app still resolves to its own APK");
   assert.match(memberUpdater, /window\.__LIGHTBEARER_ADMIN__/, "the shared updater only swaps the asset for the admin build");
+});
+
+// Regression: v1.17.49 shipped js/admin-updates.js with bare
+// `import { App } from "@capacitor/app"` (and three more) at the top. The admin
+// workspace is plain ES modules served from https://localhost inside the
+// Capacitor WebView: there is no bundler step for it and no import map on either
+// the APK or GitHub Pages, so the module graph failed to resolve and
+// admin/js/admin-app.js never executed. The app stayed on the boot screen
+// "Loading admin workspace…" forever. Native plugins must be read from the
+// Capacitor bridge at call time, and nothing may import a bare specifier.
+test("the admin app boots in the WebView: the updater imports only relative modules and reaches native plugins through the bridge", async () => {
+  const source = readFileSync(new URL("../js/admin-updates.js", import.meta.url), "utf8");
+  const specifiers = Array.from(source.matchAll(/^\s*import\s+[^;]*?from\s+"([^"]+)"/gms)).map((m) => m[1]);
+  assert.ok(specifiers.length > 0, "the updater imports its version module");
+  const bare = specifiers.filter((s) => !s.startsWith("./") && !s.startsWith("../") && !s.startsWith("/"));
+  assert.deepEqual(bare, [], "no bare specifiers: the admin page has no bundler and no import map");
+
+  // Resolve every specifier the way the WebView does: relative to this file.
+  const { access } = await import("node:fs/promises");
+  for (const specifier of specifiers) {
+    await access(new URL(specifier, new URL("../js/admin-updates.js", import.meta.url)));
+  }
+
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  assert.ok(!/@capacitor\/|@capawesome-team\//.test(code), "no @capacitor or @capawesome-team package references in code");
+  assert.match(code, /globalThis\.Capacitor/, "the bridge is the only way plugins are read");
+  assert.match(code, /function fileOpenerPlugin\(\)/);
+
+  // And the real module must evaluate with no bundler and no Capacitor present,
+  // exactly like a cold start of the admin WebView before initializeAdminUpdates.
+  const module = await import("../js/admin-updates.js");
+  assert.equal(typeof module.initializeAdminUpdates, "function");
+  assert.equal(module.ADMIN_APK_ASSET, "cns-lightbearer-admin.apk");
+  assert.equal(module.getAdminUpdateState().status, "idle");
 });
