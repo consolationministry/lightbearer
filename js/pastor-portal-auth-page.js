@@ -1,4 +1,4 @@
-import { pastorSignIn, pastorSignUp, pastorSession, pastorClaim } from './pastor-portal-auth.js';
+import { pastorSignIn, pastorSignUp, pastorSession, pastorClaim, pastorSendPasswordReset } from './pastor-portal-auth.js';
 const form=document.querySelector('#pastor-auth-form'), title=document.querySelector('#auth-title'), intro=document.querySelector('#auth-intro'), button=document.querySelector('#auth-submit'), message=document.querySelector('#auth-message'), toggle=document.querySelector('#auth-switch'), copy=document.querySelector('#switch-copy');
 let signup=false,busy=false;
 function say(t,kind='info'){message.textContent=t;message.className='pp-message show '+kind}
@@ -7,3 +7,5 @@ toggle.addEventListener('click',()=>{signup=!signup;message.textContent='';messa
 form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;button.disabled=true;const email=document.querySelector('#pastor-email').value.trim(),password=document.querySelector('#pastor-password').value;try{if(signup){const result=await pastorSignUp(email,password);if(!result.access_token){say('Account created. Check your email and confirm the address, then return here to sign in.','ok');return}}else{await pastorSignIn(email,password)}const user=await pastorSession();if(!user?.id)throw new Error('Please confirm your email address, then sign in again.');await pastorClaim();location.replace('./pastor-dashboard.html')}catch(err){say(err.message||'We could not complete sign in.','error')}finally{busy=false;button.disabled=false}});
 pastorSession().then(async user=>{if(user?.id){try{await pastorClaim();location.replace('./pastor-dashboard.html')}catch{say('Your account is signed in, but it is not linked to an active pastor registration yet. Check that you used the same confirmed email address as your registration.','error')}}});
 mode();
+
+document.querySelector('#forgot-password').addEventListener('click',async()=>{const email=document.querySelector('#pastor-email').value.trim();if(!email){say('Enter your account email address first.','error');return}try{const redirect=location.origin+location.pathname.replace(/[^/]*$/,'pastor-password-reset.html');await pastorSendPasswordReset(email,redirect);say('If an account exists for this email, a password reset link has been sent. Check your inbox.','ok')}catch(e){say(e.message,'error')}});
