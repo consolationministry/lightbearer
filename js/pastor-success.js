@@ -17,7 +17,7 @@ if (receipt && receipt.reference) {
   const office = positionLabel(receipt.position);
   title.textContent = name ? 'Registration successful, ' + name : 'Registration successful!';
   copy.textContent = 'Your ' + office.toLowerCase() + ' registration for ' + (receipt.church || 'your church') +
-    ' has been submitted successfully for church review. You can now log in using your registered email address or surname. No password, OTP or email link is needed.';
+    ' has been submitted successfully for church review. Your registration has been received. Pastor Portal sign-in will be available once the access service is finalized.';
   refValue.textContent = receipt.reference;
   try { sessionStorage.removeItem('lb-pastor-receipt'); } catch { /* private mode */ }
 } else {
