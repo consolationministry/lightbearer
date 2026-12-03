@@ -546,3 +546,83 @@
   .pm-schedule-row { align-items: flex-start; flex-direction: column; }
   .pm-schedule-row em { text-align: left; }
 }
+
+
+/* Compact, edge-to-edge directory cards: no forced tall rows or side gutters. */
+.pm-shell.wide {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 1.1rem 0 4rem;
+}
+.pm-directory {
+  width: 100%;
+  grid-auto-rows: auto;
+  align-items: start;
+  gap: .55rem;
+}
+.pm-pastor {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  border-radius: 12px;
+  box-shadow: 0 5px 16px rgba(76,21,148,.055);
+}
+.pm-pastor-top {
+  display: flex;
+  align-items: center;
+  padding: .65rem;
+  gap: .5rem;
+}
+.pm-avatar { width: 44px; height: 44px; }
+.pm-pastor-id h3 { font-size: .82rem; line-height: 1.22; }
+.pm-pastor-id p { font-size: .67rem; line-height: 1.35; }
+.pm-pastor-id .pm-badge { font-size: .53rem; padding: .12rem .4rem; }
+.pm-pastor-bio {
+  min-height: 0;
+  padding: 0 .65rem .55rem;
+  font-size: .7rem;
+  line-height: 1.42;
+  -webkit-line-clamp: 2;
+}
+.pm-pastor-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .25rem;
+  padding: .5rem .45rem .55rem;
+}
+.pm-act {
+  min-width: 0;
+  min-height: 38px;
+  padding: .25rem .1rem;
+  flex-direction: column;
+  gap: .1rem;
+  font-size: .56rem;
+  border-radius: 8px;
+}
+.pm-act svg { width: 15px; height: 15px; }
+.pm-view {
+  margin: 0 .45rem .5rem;
+  padding: .42rem .25rem;
+  font-size: .66rem;
+  border-radius: 8px;
+}
+@media (min-width: 700px) {
+  .pm-directory { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
+  .pm-pastor-top { padding: .8rem; }
+  .pm-pastor-bio { padding: 0 .8rem .7rem; }
+}
+@media (min-width: 1200px) {
+  .pm-directory { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
+}
+@media (max-width: 520px) {
+  .pm-shell.wide { padding-inline: 0; }
+  .pm-directory { gap: .45rem; }
+  .pm-pastor-top { display: flex; padding: .55rem; }
+  .pm-avatar { width: 40px; height: 40px; margin: 0; }
+  .pm-pastor-id h3 { font-size: .76rem; }
+  .pm-pastor-id p { font-size: .62rem; }
+  .pm-pastor-bio { padding: 0 .55rem .45rem; font-size: .66rem; }
+  .pm-pastor-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: .4rem .35rem .45rem; }
+  .pm-act { min-height: 34px; font-size: .51rem; }
+  .pm-view { margin: 0 .35rem .4rem; }
+}
