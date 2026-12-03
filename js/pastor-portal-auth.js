@@ -50,6 +50,7 @@ export async function pastorSession(){
 export async function pastorClaim(){return rpc('pastor_claim_account',{})}
 export async function pastorDashboard(){return rpc('pastor_portal_dashboard',{})}
 export async function pastorRpc(name,args){return rpc(name,args)}
+export function pastorClearSession(){sessionClear()}
 export async function pastorSignOut(){const session=sessionRead();try{if(session?.access_token)await fetch(BASE+'/auth/v1/logout',{method:'POST',headers:headers(session.access_token)})}finally{sessionClear();location.replace('./pastor-login.html')}}
 export function pastorEmail(){return sessionRead()?.user?.email||''}
 
