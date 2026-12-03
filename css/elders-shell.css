@@ -42,4 +42,4 @@
  .ea-topbar{height:66px;padding:0 14px}
  .ea-content{padding:20px 14px 44px}
 }
-@media(max-width:420px){.ea-sidebar{width:min(290px,86vw)}.ea-identity{max-width:115px;font-size:10px}.ea-top-title strong{font-size:12px}.ea-content{padding-inline:11px}}
+@media(max-width:420px){.ea-sidebar{width:min(290px,86vw)}.ea-identity{display:none}.ea-top-title strong{font-size:12px}.ea-content{padding-inline:11px}}
