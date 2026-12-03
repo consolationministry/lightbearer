@@ -42,3 +42,5 @@ export async function pastorSignedFileUrl(path,expiresIn=3600) {
   const data=await parse(response);
   return BASE+(data.signedURL||data.signedUrl||'');
 }
+
+export function pastorAccessToken(){return sessionRead()?.access_token||''}
