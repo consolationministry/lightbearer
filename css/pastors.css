@@ -404,3 +404,77 @@
   .pm-pastor-id p { font-size: .68rem; }
   .pm-pastor-actions { grid-template-columns: 1fr; }
 }
+
+
+/* Public pastor directory hero: aligned with the Lightbearer homepage photography and typography. */
+.pm-hero {
+  min-height: clamp(390px, 57vw, 610px);
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  padding: clamp(3.4rem, 8vw, 6.5rem) 1.25rem;
+  text-align: left;
+  background: #21103c;
+}
+.pm-hero-photo, .pm-hero-shade { position: absolute; inset: 0; z-index: -2; }
+.pm-hero-photo {
+  background-image: url('../assets/church/img_e5babf9c0370.jpg');
+  background-size: cover;
+  background-position: center 34%;
+  transform: scale(1.025);
+}
+.pm-hero-shade {
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(18,10,31,.88) 0%, rgba(28,14,47,.76) 48%, rgba(27,13,44,.4) 100%);
+}
+.pm-hero-content { width: min(100%, 1120px); margin: 0 auto; }
+.pm-hero .pm-kicker { margin-bottom: 1.1rem; color: #f0d18e; letter-spacing: .2em; }
+.pm-hero h1 {
+  color: #fff;
+  font: 600 clamp(2.8rem, 7.5vw, 6.1rem)/1.04 'Playfair Display', Georgia, serif;
+  letter-spacing: -.045em;
+}
+.pm-hero-intro {
+  max-width: 650px;
+  margin: 1.15rem 0 1.6rem !important;
+  color: rgba(255,255,255,.9) !important;
+  font-size: clamp(.95rem, 1.8vw, 1.12rem) !important;
+  line-height: 1.8 !important;
+}
+.pm-verse-rotator {
+  max-width: 740px;
+  min-height: 106px;
+  padding: 1rem 1.2rem;
+  border-left: 3px solid #e4bf77;
+  background: rgba(255,255,255,.09);
+  backdrop-filter: blur(8px);
+}
+.pm-verse-text {
+  min-height: 2.8em;
+  color: #fff !important;
+  font: italic clamp(1.1rem, 2.4vw, 1.65rem)/1.45 'Playfair Display', Georgia, serif !important;
+}
+.pm-verse-reference {
+  display: block;
+  margin-top: .5rem;
+  color: #f0d18e;
+  font: 800 .68rem 'Manrope', sans-serif;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.pm-shell.wide { width: 100%; max-width: 100%; padding: 1.5rem clamp(.75rem, 2.4vw, 2.25rem) 4.5rem; }
+.pm-directory { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.pm-pastor { width: 100%; }
+@media (min-width: 700px) { .pm-directory { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; } }
+@media (min-width: 1200px) { .pm-directory { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.2rem; } }
+@media (max-width: 520px) {
+  .pm-hero { min-height: 430px; padding: 3.4rem 1rem; }
+  .pm-hero-shade { background: linear-gradient(90deg, rgba(18,10,31,.9), rgba(28,14,47,.68)); }
+  .pm-hero-intro { font-size: .88rem !important; }
+  .pm-verse-rotator { padding: .85rem .9rem; min-height: 112px; }
+  .pm-shell.wide { padding-inline: .65rem; }
+  .pm-directory { gap: .65rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-hero-photo { transform: none; }
+}
