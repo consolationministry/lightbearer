@@ -1,4 +1,5 @@
 import { isConfigured, photoUrl, rpc } from './pastor-api.js';
+import { requireEldersAdmin, logoutElders } from './elders-auth.js';
 import { escapeHtml, initials, positionLabel, shortDate, timeRange } from './pastor-format.js';
 
 const locked = document.querySelector('#locked');
@@ -19,23 +20,6 @@ const filters = {
 };
 
 const state = { key: '', rows: [], stats: null, open: new Set(), detail: new Map(), busy: new Set(), timer: null };
-
-/* -------------------------------------------------------------------- key */
-function readKey() {
-  const hash = location.hash.replace(/^#/, '');
-  const fromHash = new URLSearchParams(hash).get('k') || new URLSearchParams(hash).get('key') || '';
-  if (fromHash) return fromHash.trim();
-  const params = new URLSearchParams(location.search);
-  const fromQuery = (params.get('k') || params.get('key') || '').trim();
-  if (fromQuery) {
-    params.delete('k');
-    params.delete('key');
-    const rest = params.toString();
-    history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + '#k=' + fromQuery);
-    return fromQuery;
-  }
-  return '';
-}
 
 /* ------------------------------------------------------------------ flash */
 let flashTimer = null;
@@ -252,13 +236,7 @@ async function load(showSpinner = true) {
       : 'No submissions in this view.';
   } catch (error) {
     const message = String(error.message || '');
-    if (/key/i.test(message)) {
-      app.hidden = true;
-      locked.hidden = false;
-      locked.querySelector('p').textContent = 'This private link is not valid any more. Ask the church office for the current submissions link.';
-    } else {
-      say(message || 'Submissions could not be loaded.', 'error');
-    }
+    say(message || 'Submissions could not be loaded. Check your administrator access and try again.', 'error');
     countLabel.textContent = '';
   }
 }
@@ -275,12 +253,15 @@ filters.status.addEventListener('change', () => load(false));
 document.querySelector('#refresh').addEventListener('click', () => { state.detail.clear(); load(true); });
 
 /* -------------------------------------------------------------------- init */
-state.key = readKey();
-if (!state.key) {
-  app.hidden = true;
-  locked.hidden = false;
-} else {
+app.hidden = true;
+locked.hidden = true;
+requireEldersAdmin().then((admin) => {
+  if (!admin) return;
+  const identity = document.querySelector('#elders-admin-identity');
+  if (identity) identity.textContent = admin.email || 'Authorised administrator';
   locked.hidden = true;
   app.hidden = false;
   load(true);
-}
+}).catch(() => { location.replace('./elders-login.html'); });
+const logoutButton = document.querySelector('#elders-logout');
+if (logoutButton) logoutButton.addEventListener('click', () => logoutElders());
