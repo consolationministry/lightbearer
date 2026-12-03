@@ -67,15 +67,28 @@ test("programme announcements are sorted by latest post date", async () => {
   assert.deepEqual(content.programs.map(program => program.id), ["newer", "older"]);
 });
 
-test("public programme cards order the header, details, description, flyer, and votes", () => {
-  assert.match(appSource, /pageHeading\("Upcoming Programmes"\)/);
+test("public programme list and detail follow the approved single-header structure", () => {
   assert.doesNotMatch(appSource, /Programme posts and flyers, newest announcement first/);
+  // one page header only: straight from the church header to "Upcoming Programmes"
+  assert.doesNotMatch(appSource, /pageHeading\("Upcoming Programmes"\)/);
+  assert.match(appSource, /'<div class="programme-page-head"><h1>Upcoming <em>Programmes<\/em><\/h1><\/div>'/);
+  assert.doesNotMatch(appSource, /public-program-post-header/);
   assert.match(appSource, /function programmeCategory\(program\) \{/);
-  assert.match(appSource, /class="public-program-post-category"/);
+  assert.match(appSource, /class="programme-chip is-category public-program-post-category"/);
   assert.match(appSource, /data-action="open-programme"/);
-  assert.match(appSource, /header \+ eventMetadata \+ descriptionSection \+ media \+ detailsBlock \+ renderProgrammeInteractions\(program\) \+ '<\/article>'/);
-  assert.match(appSource, /const minister = repairMojibake\(String\(program && program\.minister \|\| ""\)\)\.trim\(\);/);
-  assert.match(appSource, /public-program-detail-title/);
+  assert.match(appSource, /function programmeStatusChip\(status\)/);
+  // the list card is a meta row, one clamped title line and the open chevron
+  assert.match(appSource, /'<div class="programme-meta-row">' \+ statusChip \+ categoryMarkup \+ metaDate/);
+  assert.match(appSource, /class="programme-title-line programme-title-text"/);
+  assert.match(appSource, /data-action="open-programme" data-program-id="' \+ programId \+ '"/);
+  assert.match(appSource, /\(flyer \? '<div class="programme-card-media">' \+ flyer \+ '<\/div>' : ""\)/);
+  // the detail page keeps that one header, a back button, then facts, description and votes
+  assert.match(appSource, /class="programme-back-row"><button class="reader-back public-program-back programme-back"/);
+  assert.match(appSource, /'<div class="programme-detail-body">' \+ facts \+ descriptionMarkup \+ renderProgrammeInteractions\(program\)/);
+  assert.match(appSource, /factRow\("calendar", "Date"/);
+  assert.match(appSource, /factRow\("pin", "Venue"/);
+  assert.match(appSource, /factRow\("mic", "Ministers"/);
+  assert.match(appSource, /const minister = repairMojibake\(String\(program\.minister \|\| ""\)\)\.trim\(\);/);
   assert.match(adminSource, /name="minister"/);
   assert.match(publicContentSource, /id,title,minister,description/);
   assert.match(publicContentSource, /id,title,minister,category,description/);
@@ -88,14 +101,12 @@ test("public programme cards order the header, details, description, flyer, and 
   assert.match(adminSource, /voteYesCount/);
   assert.match(adminSource, /voteNoCount/);
   assert.doesNotMatch(adminSource, /(?:\u00c2[\u0080-\u00ff]|\u00c3[\u0080-\u00ff]|\u00e2[\u0080-\u00ff]{2})/);
-  assert.match(appSource, /data-action="toggle-programme-description"/);
-  assert.match(appSource, /excerptProgrammeDescription\(description\)/);
-  assert.match(appSource, /"from " \+ startLabel \+ " to " \+ endLabel/);
-  assert.match(appSource, /public-program-detail-title\">Venue<\/span>/);
+  assert.match(appSource, /startLabel \+ " to " \+ endLabel/);
   assert.doesNotMatch(appSource, /programme-comments|data-programme-comment-form|submitPublicProgrammeComment|postProgrammeComment/);
   assert.match(styleSource, /\.public-programs-page \{ width: 100%; max-width: none; \}/);
-  assert.match(styleSource, /\.public-program-list \{ display: grid; width: min\(100%, 720px\); max-width: 100%;/);
-  assert.match(styleSource, /\.public-program-post-header \{ display: flex; align-items: center; gap: 10px;/);
+  assert.match(styleSource, /body\.programmes-mode \.public-program-list \{\n  display: grid;\n  width: 100%;\n  max-width: none;/);
+  assert.match(styleSource, /body\.programmes-mode \.programme-chip\.is-live \{/);
+  assert.match(styleSource, /body\.programmes-mode \.public-program-detail-row \{/);
   assert.match(styleSource, /\.programme-vote-options \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
   assert.doesNotMatch(styleSource, /\.programme-vote-options \{ grid-template-columns: 1fr; \}/);
   assert.doesNotMatch(styleSource, /\.programme-comment/);

@@ -118,6 +118,7 @@ const iconPaths = {
   heart: '<path d="M20.8 8.8c0 5.3-8.8 11-8.8 11s-8.8-5.7-8.8-11a4.8 4.8 0 0 1 8.8-2.4 4.8 4.8 0 0 1 8.8 2.4Z"/>',
   history: '<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  pin: '<path d="M20 10c0 5.5-8 12-8 12s-8-6.5-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 1 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 1 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 1 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 1 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 1 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/>',
   search: '<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -726,67 +727,157 @@ function programmeCategory(program) {
   return repairMojibake(String(program && program.category || "")).trim();
 }
 
+function programmeStatusChip(status) {
+  if (!status) return "";
+  const tone = status === "Current" ? "is-live" : status === "Past" ? "is-past" : "is-gold";
+  return '<span class="programme-chip ' + tone + '">' + escapeHtml(status) + '</span>';
+}
+
+// "12 Dec 2026", or "12 to 14 Dec 2026" when the run stays inside one month.
+function programmeDateRange(startValue, endValue) {
+  const start = String(startValue || "").slice(0, 10);
+  const end = String(endValue || "").slice(0, 10);
+  const startLabel = programmeShortDate(start);
+  const endLabel = programmeShortDate(end);
+  if (!startLabel) return "";
+  if (!endLabel || end === start) return startLabel;
+  if (start.slice(0, 7) === end.slice(0, 7)) return Number(start.slice(8, 10)) + " to " + endLabel;
+  return startLabel + " to " + endLabel;
+}
+
+// Full date for the detail facts: "Saturday, 12 December 2026".
+function programmeLongDate(value) {
+  const text = String(value || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return "";
+  const date = new Date(text + "T00:00:00");
+  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(date);
+}
+
+// Approved design: the whole card is one straight line of title + an open chevron,
+// the flyer sits under it, and nothing else (no per-card church banner, no eyebrow,
+// no count pill). The same single church header stays on top of both pages.
 function renderProgrammeCard(program, detail) {
   const title = escapeHtml(repairMojibake(program.title || "Untitled programme"));
   const programId = escapeHtml(program.id);
   const category = programmeCategory(program);
-  const startDateValue = String(program.start_date || "").slice(0, 10);
+  const startValue = String(program.start_date || "").slice(0, 10);
+  const endValue = String(program.end_date || "").slice(0, 10);
   const status = publicStatus(program.start_date, program.end_date);
-  // Header date: "from <start> to <end>" when the programme has a different end date, otherwise one date.
-  const endDateValue = String(program.end_date || "").slice(0, 10);
-  const startLabel = programmeShortDate(startDateValue);
-  const endLabel = programmeShortDate(endDateValue);
-  const dateLabel = startLabel && endLabel && endDateValue !== startDateValue
-    ? "from " + startLabel + " to " + endLabel
-    : startLabel;
-  const flyer = typeof program.flyer_data_url === "string"
+  const range = programmeDateRange(startValue, endValue);
+  const flyerSource = typeof program.flyer_data_url === "string"
     && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(program.flyer_data_url)
     && program.flyer_data_url.length <= 1900000
-    ? '<img class="public-program-post-flyer" src="' + escapeHtml(program.flyer_data_url) + '" alt="Flyer for ' + title + '" loading="lazy">'
+    ? program.flyer_data_url
     : "";
-  const media = flyer ? '<div class="public-program-post-media">' + flyer + '</div>' : "";
-  // Venue and minister are NOT shown in the header. They only appear in the detail block below the image.
+  const flyer = flyerSource
+    ? '<img class="public-program-post-flyer" src="' + escapeHtml(flyerSource) + '" alt="Flyer for ' + title + '" loading="lazy">'
+    : "";
   const venue = repairMojibake(String(program.venue || "")).trim();
+  const minister = repairMojibake(String(program.minister || "")).trim();
   const description = repairMojibake(String(program.description || "")).trim();
-  const expanded = detail || Boolean(state.programmeDescriptionsExpanded[program.id]);
-  const descriptionId = "programme-description-" + String(program.id || "programme").replace(/[^a-z0-9_-]/gi, "").slice(0, 80);
-  const descriptionIsLong = !detail && Array.from(description).length > PROGRAMME_DESCRIPTION_COLLAPSE_LIMIT;
-  const descriptionMarkup = description
-    ? '<div class="public-program-post-description"><p class="public-program-post-description-copy" id="' + descriptionId + '">' + escapeHtml(expanded ? description : excerptProgrammeDescription(description)) + '</p>' +
-      (descriptionIsLong ? '<button class="public-program-read-more" type="button" data-action="toggle-programme-description" data-program-id="' + programId + '" aria-controls="' + descriptionId + '" aria-expanded="' + expanded + '">' + (expanded ? "See less" : "See more") + '</button>' : "") + '</div>'
-    : "";
-  const minister = repairMojibake(String(program && program.minister || "")).trim();
-  const eventDate = dateLabel
-    ? '<time class="public-program-post-event-date" datetime="' + escapeHtml(startDateValue) + '">' + escapeHtml(dateLabel) + '</time>'
-    : "";
-  // The date is under the title (in the header), so the meta row only holds the status badge.
-  const eventMetadata = status
-    ? '<div class="public-program-post-meta">' + publicStatusBadge(status) + '</div>'
-    : "";
-  const titleMarkup = detail
-    ? '<h1 class="public-program-post-title">' + title + '</h1>'
-    : '<h2 class="public-program-post-title"><button class="public-program-post-title-button" type="button" data-action="open-programme" data-program-id="' + programId + '">' + title + '</button></h2>';
+  const statusChip = programmeStatusChip(status);
   const categoryMarkup = category
-    ? '<button class="public-program-post-category" type="button" data-action="filter-programme-category" data-category="' + escapeHtml(category) + '">' + escapeHtml(category) + '</button>'
+    ? '<button class="programme-chip is-category public-program-post-category" type="button" data-action="filter-programme-category" data-category="' + escapeHtml(category) + '">' + escapeHtml(category) + '</button>'
     : "";
-  const header = '<header class="public-program-post-header"><img class="public-program-post-avatar" src="./assets/church-logo-placeholder.png" alt="" width="42" height="42"><div class="public-program-post-identity">' + titleMarkup + eventDate + '</div>' + categoryMarkup + '</header>';
-  const descriptionSection = descriptionMarkup
-    ? '<div class="public-program-post-body">' + descriptionMarkup + '</div>'
+  const dateChip = range
+    ? '<span class="programme-chip"><time datetime="' + escapeHtml(startValue) + '">' + escapeHtml(range) + '</time></span>'
     : "";
-  // Detail view only: Venue and Ministers rows below the image, styled like the survey block.
-  const detailsBlock = detail
-    ? '<section class="public-program-details" aria-label="Programme details">' +
-      '<div class="public-program-detail-row"><span class="public-program-detail-title">Venue</span><span class="public-program-detail-value">' + escapeHtml(venue || "Not listed yet") + '</span></div>' +
-      '<div class="public-program-detail-row"><span class="public-program-detail-title">Ministers</span><span class="public-program-detail-value">' + escapeHtml(minister || "Not listed yet") + '</span></div>' +
-      '</section>'
-    : "";
-  // Votes/reactions come last, after the image and (in detail view) the Venue/Ministers block.
-  return '<article class="public-program-post' + (detail ? ' public-program-post-detail' : '') + '">' + header + eventMetadata + descriptionSection + media + detailsBlock + renderProgrammeInteractions(program) + '</article>';
+
+  if (!detail) {
+    const metaDate = range
+      ? '<span class="programme-meta-date">' + icon("calendar") + '<time datetime="' + escapeHtml(startValue) + '">' + escapeHtml(range) + '</time></span>'
+      : "";
+    return '<article class="public-program-post programme-card">' +
+      '<div class="programme-card-main">' +
+        '<div class="programme-meta-row">' + statusChip + categoryMarkup + metaDate + '</div>' +
+        '<button class="programme-open-row" type="button" data-action="open-programme" data-program-id="' + programId + '" aria-label="Open programme: ' + title + '">' +
+          '<h2><span class="programme-title-line programme-title-text" title="' + title + '">' + title + '</span></h2>' +
+          '<span class="programme-open-cta"><span>Open</span>' + icon("chevron") + '</span>' +
+        '</button>' +
+        (flyer ? '<div class="programme-card-media">' + flyer + '</div>' : "") +
+      '</div>' +
+    '</article>';
+  }
+
+  // Detail page: one hero (the flyer, or a decorated banner when there is none),
+  // then the full-width facts, the description and the existing attendance vote.
+  const endLongDate = programmeLongDate(endValue);
+  const heroMarkup = '<div class="programme-hero' + (flyer ? "" : " is-plain") + '">' +
+    (flyer ? '<img class="programme-hero-photo" src="' + escapeHtml(flyerSource) + '" alt="">' : "") +
+    '<div class="programme-hero-scrim"></div>' +
+    '<h1 class="programme-hero-title public-program-post-title" id="programme-title">' + title + '</h1>' +
+    '<div class="programme-hero-chips">' + statusChip + categoryMarkup + dateChip + '</div>' +
+  '</div>';
+  const factRow = function (iconName, label, value, note) {
+    const empty = !value;
+    return '<div class="public-program-detail-row"><dt class="public-program-detail-title">' + icon(iconName) + '<span>' + escapeHtml(label) + '</span></dt>' +
+      '<dd class="public-program-detail-value' + (empty ? " is-empty" : "") + '">' + escapeHtml(empty ? "Not listed yet" : value) +
+      (!empty && note ? '<small>' + escapeHtml(note) + '</small>' : "") + '</dd></div>';
+  };
+  const dateNote = endLongDate && endValue !== startValue ? "Ends " + endLongDate : "";
+  const facts = '<dl class="public-program-details programme-facts">' +
+    factRow("calendar", "Date", programmeLongDate(startValue), dateNote) +
+    factRow("pin", "Venue", venue, "") +
+    factRow("mic", "Ministers", minister, "") +
+  '</dl>';
+  const descriptionMarkup = '<p class="programme-section-label">About this programme</p>' +
+    '<p class="programme-desc public-program-post-description' + (description ? "" : " is-empty") + '">' +
+      escapeHtml(description || "No description has been added for this programme yet.") +
+    '</p>';
+  return '<article class="public-program-post public-program-post-detail programme-detail" aria-labelledby="programme-title">' + heroMarkup +
+    '<div class="programme-detail-body">' + facts + descriptionMarkup + renderProgrammeInteractions(program) + '</div></article>';
+}
+
+// The approved card keeps every title on one line: shrink the type until it fits.
+function fitProgrammeTitles(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll(".programme-title-line").forEach(function (line) {
+    line.style.fontSize = "";
+    if (!line.clientWidth) return;
+    let size = parseFloat(window.getComputedStyle(line).fontSize) || 17;
+    const floor = 12;
+    let guard = 0;
+    while (line.scrollWidth > line.clientWidth && size > floor && guard < 30) {
+      size -= 0.5;
+      line.style.fontSize = size + "px";
+      guard += 1;
+    }
+  });
+}
+
+let programmeTitleFitBound = false;
+
+function scheduleProgrammeTitleFit() {
+  if (!programmeTitleFitBound) {
+    programmeTitleFitBound = true;
+    window.addEventListener("resize", function () {
+      if (state.view === "programs") scheduleProgrammeTitleFit();
+    });
+  }
+  const run = function () { try { fitProgrammeTitles(main); } catch (_) {} };
+  if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(run);
+  else run();
+}
+
+// Approved design order: still to come first (soonest first), then what is running
+// now, and finished programmes last (most recent first).
+function sortPublicProgrammes(programs) {
+  const today = new Date().toISOString().slice(0, 10);
+  return programs.map(function (program, index) {
+    const start = String(program.start_date || "").slice(0, 10);
+    const end = String(program.end_date || start).slice(0, 10);
+    const bucket = end && end < today ? 2 : start && start > today ? 0 : 1;
+    return { program: program, index: index, bucket: bucket, key: bucket === 2 ? end : start };
+  }).sort(function (a, b) {
+    if (a.bucket !== b.bucket) return a.bucket - b.bucket;
+    if (a.key !== b.key) return a.bucket === 2 ? (a.key < b.key ? 1 : -1) : (a.key < b.key ? -1 : 1);
+    return a.index - b.index;
+  }).map(function (entry) { return entry.program; });
 }
 
 function renderPublicPrograms(allPrograms, available) {
   const category = state.programmeCategoryFilter;
-  const programs = category ? allPrograms.filter(function (program) { return programmeCategory(program) === category; }) : allPrograms;
+  const programs = sortPublicProgrammes(category ? allPrograms.filter(function (program) { return programmeCategory(program) === category; }) : allPrograms);
   if (!programs.length && category) return '<div class="public-content-empty">No programmes in this category yet.</div>';
   if (!programs.length) {
     const message = available ? "No programmes have been posted yet." : "Programme announcements are unavailable right now. Please try again later.";
@@ -802,11 +893,14 @@ function renderPublicPrograms(allPrograms, available) {
 function renderPublicProgramsPage() {
   const content = state.publicContent || { programs: [], servicePlans: [], programsAvailable: false, servicePlansAvailable: false };
   const programs = Array.isArray(content.programs) ? content.programs : [];
+  // Approved design: one header for the whole page (the app's church header). The list page
+  // goes straight from it to "Upcoming Programmes" and the full-width cards, and the detail
+  // page keeps that same header with a plain back control instead of a second header.
   if (state.programmeSelectedId) {
     const selected = programs.find(function (program) { return String(program.id) === String(state.programmeSelectedId); });
     if (selected) {
       return '<section class="page public-programs-page public-programs-detail-page">' +
-        '<button class="reader-back public-program-back" type="button" data-action="close-programme">← Back to programmes</button>' +
+        '<div class="programme-back-row"><button class="reader-back public-program-back programme-back" type="button" data-action="close-programme">' + icon("arrow") + 'Upcoming Programmes</button></div>' +
         '<section class="public-content-section" aria-label="Programme post">' + renderProgrammeCard(selected, true) + '</section></section>';
     }
     state.programmeSelectedId = null;
@@ -816,7 +910,8 @@ function renderPublicProgramsPage() {
     ? '<div class="public-program-filter"><span>Showing <strong>' + escapeHtml(category) + '</strong> programmes</span><button class="text-link" type="button" data-action="clear-programme-category">Show all</button></div>'
     : "";
   const listMarkup = renderPublicPrograms(content.programs, content.programsAvailable);
-  return '<section class="page public-programs-page">' + pageHeading("Upcoming Programmes") +
+  return '<section class="page public-programs-page">' +
+    '<div class="programme-page-head"><h1>Upcoming <em>Programmes</em></h1></div>' +
     '<section class="public-content-section" aria-label="Programme announcements">' + filterMarkup + listMarkup + '</section></section>';
 }
 
@@ -1154,6 +1249,9 @@ function render() {
   // and the hymn reader uses the same shell so the two pages read as one theme.
   document.body.classList.toggle("hymn-home-mode", state.view === "home");
   document.body.classList.toggle("hymn-reader-mode", state.view === "reader");
+  // The programmes pages (list + detail) use the same navy + gold shell, with the
+  // app's one church header on top and nothing else above the page content.
+  document.body.classList.toggle("programmes-mode", state.view === "programs");
   if ((state.view === "listen" || state.view === "audio-library") && state.selectedSeraphTrackSlug && !state.selectedLiveAudioProgramId) {
     const slug = state.selectedSeraphTrackSlug;
     const root = document.getElementById("audio-library-root");
@@ -1266,7 +1364,10 @@ function render() {
     main.innerHTML = listenPage;
   }
   else if (state.view === "audio-library") main.innerHTML = renderAudioLibraryPage(state.seraphLibraryQuery || "");
-  else if (state.view === "programs") main.innerHTML = renderPublicProgramsPage();
+  else if (state.view === "programs") {
+    main.innerHTML = renderPublicProgramsPage();
+    scheduleProgrammeTitleFit();
+  }
   else if (state.view === "services") main.innerHTML = renderPublicServicePlansPage();
   else if (state.view === "library") main.innerHTML = renderLibraryPage();
   else if (state.view === "book") main.innerHTML = renderBookReaderPage();

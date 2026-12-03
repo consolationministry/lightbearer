@@ -15,36 +15,77 @@ test("programme cards open a single-post detail view from the title", () => {
 test("programme category is a clickable filter with hover and active states", () => {
   assert.match(appSource, /data-action="filter-programme-category"/);
   assert.match(appSource, /else if \(action === "filter-programme-category"\) showProgrammeCategory/);
+  assert.match(styleSource, /body\.programmes-mode button\.programme-chip\.is-category:hover \{/);
   assert.match(styleSource, /\.public-program-post-category:hover \{/);
-  assert.match(styleSource, /\.public-program-post-category:active \{/);
   assert.match(styleSource, /\.public-program-post-title-button:hover \{/);
-  assert.match(styleSource, /\.public-program-post-title-button:active \{/);
 });
 
-test("programme cards use the app logo as the avatar and a fixed-height cover image", () => {
-  assert.match(appSource, /class="public-program-post-avatar" src="\.\/assets\/church-logo-placeholder\.png"/);
-  assert.match(styleSource, /\.public-program-post-media \{ display: block; width: 100%; height: 260px;/);
-  assert.match(styleSource, /\.public-program-post-flyer \{[^}]*object-fit: cover;/);
+test("a list card is one meta row, a one-line title and the open chevron: no per-card church banner", () => {
+  // Approved design: no avatar, no second header block and no church banner inside a card.
+  assert.doesNotMatch(appSource, /public-program-post-avatar/);
+  assert.doesNotMatch(appSource, /public-program-post-header/);
+  const listCard = appSource.slice(
+    appSource.indexOf('return \'<article class="public-program-post programme-card">\' +'),
+    appSource.indexOf("// Detail page: one hero")
+  );
+  assert.match(listCard, /class="programme-meta-row"/);
+  assert.match(listCard, /statusChip \+ categoryMarkup \+ metaDate/);
+  assert.match(listCard, /class="programme-open-row" type="button" data-action="open-programme"/);
+  assert.match(listCard, /class="programme-title-line programme-title-text"/);
+  assert.match(listCard, /class="programme-open-cta"><span>Open<\/span>' \+ icon\("chevron"\)/);
+  assert.doesNotMatch(listCard, /church-logo-placeholder/);
 });
 
-test("programme date sits under the title and the detail page shows venue and ministers", () => {
-  // Date is part of the header, under the title, like Facebook's timestamp line.
-  assert.match(appSource, /'<\/div>' \+ categoryMarkup \+ '<\/header>'/);
-  assert.match(appSource, /eventDate \+ '<\/div>' \+ categoryMarkup/);
-  assert.match(styleSource, /\.public-program-post-event-date \{ display: block;[^}]*color: var\(--muted\);/);
-  // Detail view: Venue then Ministers, shown below the image and above the votes.
-  assert.match(appSource, /<span class=\"public-program-detail-title\">Venue<\/span>/);
-  assert.match(appSource, /<span class=\"public-program-detail-title\">Ministers<\/span>/);
-  assert.match(appSource, /media \+ detailsBlock \+ renderProgrammeInteractions\(program\)/);
-  assert.match(styleSource, /\.public-program-details \{ display: grid;/);
+test("card status, category and date stay visible, and the title is clamped to one line", () => {
+  assert.match(appSource, /function programmeStatusChip\(status\)/);
+  assert.match(appSource, /class="programme-chip ' \+ tone \+ '">/);
+  assert.match(styleSource, /body\.programmes-mode \.programme-chip\.is-live \{/);
+  assert.match(styleSource, /body\.programmes-mode \.programme-chip\.is-past \{/);
+  assert.match(styleSource, /body\.programmes-mode \.programme-meta-date \{/);
+  assert.match(styleSource, /\.programme-title-line \{[^}]*white-space: nowrap;[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;/s);
+  assert.match(appSource, /function fitProgrammeTitles\(root\)/);
 });
 
-test("feed card header never shows the minister or venue", () => {
-  // The header markup is built from the title, date and category only.
-  assert.doesNotMatch(appSource, /public-program-post-minister/);
-  assert.doesNotMatch(appSource, /public-program-post-venue/);
-  assert.doesNotMatch(appSource, /const eventMetadata = ministerMarkup/);
-  assert.match(appSource, /const header = '<header class="public-program-post-header">/);
+test("the flyer is shown on the card only when one was uploaded", () => {
+  assert.match(appSource, /const flyer = flyerSource\n\s+\? '<img class="public-program-post-flyer"/);
+  assert.match(appSource, /\(flyer \? '<div class="programme-card-media">' \+ flyer \+ '<\/div>' : ""\)/);
+  assert.match(styleSource, /body\.programmes-mode \.programme-card-media \.public-program-post-flyer \{[^}]*object-fit: cover;/s);
+});
+
+test("the detail page shows venue and ministers, then the description, then the votes", () => {
+  assert.match(appSource, /factRow\("calendar", "Date"/);
+  assert.match(appSource, /factRow\("pin", "Venue"/);
+  assert.match(appSource, /factRow\("mic", "Ministers"/);
+  assert.match(appSource, /'<div class="programme-detail-body">' \+ facts \+ descriptionMarkup \+ renderProgrammeInteractions\(program\)/);
+  assert.match(styleSource, /body\.programmes-mode \.public-program-details\.programme-facts \{/);
+  assert.match(styleSource, /body\.programmes-mode \.public-program-detail-row \{/);
+});
+
+test("both programme pages carry exactly one header: the app's church header", () => {
+  // The pages are rendered inside the app shell, which holds the one brand header
+  // (logo + church name). Neither page renders a header of its own.
+  assert.match(appSource, /document\.body\.classList\.toggle\("programmes-mode", state\.view === "programs"\)/);
+  const listPage = appSource.slice(
+    appSource.indexOf("function renderPublicProgramsPage()"),
+    appSource.indexOf("function renderPublicProgramsPage()") + 2600
+  );
+  assert.doesNotMatch(listPage, /<header/);
+  assert.doesNotMatch(listPage, /class="programme-page-eyebrow/);
+  assert.doesNotMatch(listPage, /church-logo/);
+  assert.match(listPage, /class="programme-page-head"><h1>Upcoming <em>Programmes<\/em><\/h1><\/div>/);
+  // No count intro, no breadcrumb above the list.
+  assert.doesNotMatch(listPage, /programmes-count|count-pill|breadcrumb/i);
+});
+
+test("the detail page's back control is a button, not another header", () => {
+  assert.match(appSource, /class="programme-back-row"/);
+  assert.match(appSource, /<button class="reader-back public-program-back programme-back" type="button" data-action="close-programme">/);
+  const detailSlice = appSource.slice(
+    appSource.indexOf("// Detail page: one hero"),
+    appSource.indexOf("function renderProgrammeCard") + 8000
+  );
+  assert.doesNotMatch(detailSlice, /<header/);
+  assert.match(styleSource, /body\.programmes-mode \.programme-back-row \{/);
 });
 
 test("programme list renders the post cards, not the old schedule rows", () => {
@@ -58,13 +99,15 @@ test("programme list renders the post cards, not the old schedule rows", () => {
   assert.doesNotMatch(appSource, /program\.startDate/);
 });
 
-test("programme post keeps its card shell on the list and the detail page", () => {
-  assert.match(styleSource, /\.public-program-post \{ overflow: hidden; border: 1px solid var\(--line\); border-radius: 16px; background: var\(--surface\);/);
+test("the programme pages use the hymn navy and gold shell, scoped to the programmes view", () => {
+  assert.match(styleSource, /body\.programmes-mode \{/);
+  assert.match(styleSource, /body\.programmes-mode \.brand-header \{/);
+  assert.match(styleSource, /body\.programmes-mode \.public-program-list \{\n  display: grid;\n  width: 100%;/);
 });
 
 test("programme header date is a from-to range or a single date, in human form", () => {
   assert.match(appSource, /function programmeShortDate\(value\)/);
   assert.match(appSource, /const monthNames = \["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"\];/);
-  assert.match(appSource, /\? "from " \+ startLabel \+ " to " \+ endLabel/);
-  assert.match(appSource, /: startLabel;/);
+  assert.match(appSource, /return startLabel \+ " to " \+ endLabel;/);
+  assert.match(appSource, /if \(!endLabel \|\| end === start\) return startLabel;/);
 });
