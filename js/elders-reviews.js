@@ -208,12 +208,10 @@ $('#er-tabs').addEventListener('click', (event) => {
   render();
 });
 $('#er-refresh').addEventListener('click', load);
-$('#er-logout').addEventListener('click', logoutElders);
 
 requireEldersAdmin().then((currentAdmin) => {
   if (!currentAdmin) return;
   admin = currentAdmin;
-  $('#er-identity').textContent = admin.email || 'Authorised administrator';
   const permissions = admin.permissions || {};
   const visibility = { profiles: 'pastor_submissions', gallery: 'pastor_submissions', programmes: 'programmes', reports: 'reports', payments: 'payments' };
   document.querySelectorAll('#er-tabs [data-tab]').forEach((button) => {
