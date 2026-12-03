@@ -4,9 +4,6 @@ import { escapeHtml, initials, mailLink, positionLabel, shortDate, telLink, waLi
 const grid = document.querySelector('#directory');
 const emptyBox = document.querySelector('#dir-empty');
 const countLabel = document.querySelector('#dir-count');
-const searchInput = document.querySelector('#dir-search');
-const stateInput = document.querySelector('#dir-state');
-const clearButton = document.querySelector('#dir-clear');
 
 const ICONS = {
   wa: '<svg viewBox="0 0 24 24"><path d="M21 11.8a8.5 8.5 0 0 1-12.6 7.4L3 21l1.9-5.2A8.5 8.5 0 1 1 21 11.8Z"/><path d="M8.8 8.2c.3-.6.9-.6 1.2-.2l.9 1.6c.2.3.1.6-.1.9l-.5.6c.6 1.2 1.5 2 2.7 2.5l.6-.5c.3-.2.6-.3.9-.1l1.6.9c.4.3.4 1-.2 1.3-.8.5-1.9.6-3-.1-1.6-.9-2.9-2.2-3.7-3.8-.6-1.1-.5-2.2-.4-3.1Z"/></svg>',
@@ -45,8 +42,6 @@ function card(row) {
 
 async function load() {
   const id = ++requestId;
-  const search = searchInput.value.trim();
-  const state = stateInput.value.trim();
   countLabel.textContent = 'Loading pastors…';
   if (!isConfigured()) {
     grid.innerHTML = '';
@@ -56,7 +51,7 @@ async function load() {
     return;
   }
   try {
-    const rows = await rpc('pastor_directory', { p_search: search, p_state: state, p_town: '' });
+    const rows = await rpc('pastor_directory', { p_search: '', p_state: '', p_town: '' });
     if (id !== requestId) return;
     const list = Array.isArray(rows) ? rows : [];
     grid.innerHTML = list.map(card).join('');
@@ -65,7 +60,7 @@ async function load() {
       emptyBox.innerHTML = 'No published profile matches yet.<br>Profiles appear here once the church office publishes them.';
     }
     countLabel.textContent = list.length
-      ? list.length + (list.length === 1 ? ' minister' : ' ministers') + (search || state ? ' matching your filters' : ' published')
+      ? list.length + (list.length === 1 ? ' minister' : ' ministers') + ' published'
       : '';
   } catch (error) {
     if (id !== requestId) return;
@@ -75,30 +70,5 @@ async function load() {
     countLabel.textContent = '';
   }
 }
-
-function debounced() {
-  clearTimeout(timer);
-  timer = setTimeout(load, 260);
-}
-
-searchInput.addEventListener('input', debounced);
-stateInput.addEventListener('change', load);
-stateInput.addEventListener('input', debounced);
-clearButton.addEventListener('click', () => {
-  searchInput.value = '';
-  stateInput.value = '';
-  load();
-});
-
-fetch('./data/nigeria-locations.json')
-  .then((response) => (response.ok ? response.json() : null))
-  .then((data) => {
-    const list = document.querySelector('#dir-state');
-    if (list && data && Array.isArray(data.states)) {
-      list.innerHTML = '<option value="">All states</option>' +
-        data.states.map((s) => '<option value="' + escapeHtml(s.name) + '">' + escapeHtml(s.name) + '</option>').join('');
-    }
-  })
-  .catch(() => { /* the search box still filters by state name */ });
 
 load();
