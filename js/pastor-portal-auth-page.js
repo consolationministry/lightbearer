@@ -1,11 +1,30 @@
-import { pastorSignIn, pastorSignUp, pastorSession, pastorClaim, pastorSendPasswordReset } from './pastor-portal-auth.js';
-const form=document.querySelector('#pastor-auth-form'), title=document.querySelector('#auth-title'), intro=document.querySelector('#auth-intro'), button=document.querySelector('#auth-submit'), message=document.querySelector('#auth-message'), toggle=document.querySelector('#auth-switch'), copy=document.querySelector('#switch-copy');
-let signup=false,busy=false;
-function say(t,kind='info'){message.textContent=t;message.className='pp-message show '+kind}
-function mode(){title.textContent=signup?'Create your pastor account':'Welcome back';intro.textContent=signup?'Use the same email address you submitted on your pastor registration. Confirm it from your inbox before linking your account.':'Sign in to manage your pastor profile, programmes and church reports.';button.textContent=signup?'Create account':'Sign in securely';copy.textContent=signup?'Already have an account?':'New to the Pastor Portal?';toggle.textContent=signup?'Sign in':'Create account';document.querySelector('#pastor-password').autocomplete=signup?'new-password':'current-password'}
-toggle.addEventListener('click',()=>{signup=!signup;message.textContent='';message.className='pp-message';mode()});
-form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;button.disabled=true;const email=document.querySelector('#pastor-email').value.trim(),password=document.querySelector('#pastor-password').value;try{if(signup){const result=await pastorSignUp(email,password);if(!result.access_token){say('Account created. Check your email and confirm the address, then return here to sign in.','ok');return}}else{await pastorSignIn(email,password)}const user=await pastorSession();if(!user?.id)throw new Error('Please confirm your email address, then sign in again.');await pastorClaim();location.replace('./pastor-dashboard.html')}catch(err){say(err.message||'We could not complete sign in.','error')}finally{busy=false;button.disabled=false}});
-pastorSession().then(async user=>{if(user?.id){try{await pastorClaim();location.replace('./pastor-dashboard.html')}catch{say('Your account is signed in, but it is not linked to an active pastor registration yet. Check that you used the same confirmed email address as your registration.','error')}}});
-mode();
+import { pastorRequestLogin, pastorSession, pastorClaim } from './pastor-portal-auth.js';
 
-document.querySelector('#forgot-password').addEventListener('click',async()=>{const email=document.querySelector('#pastor-email').value.trim();if(!email){say('Enter your account email address first.','error');return}try{const redirect=location.origin+location.pathname.replace(/[^/]*$/,'pastor-password-reset.html');await pastorSendPasswordReset(email,redirect);say('If an account exists for this email, a password reset link has been sent. Check your inbox.','ok')}catch(e){say(e.message,'error')}});
+const form=document.querySelector('#pastor-auth-form');
+const button=document.querySelector('#auth-submit');
+const message=document.querySelector('#auth-message');
+let busy=false;
+
+function say(text,kind='info'){message.textContent=text;message.className='pp-message show '+kind}
+
+form.addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(busy)return;
+ const identifier=document.querySelector('#pastor-identifier').value.trim();
+ if(!identifier){say('Enter your registered email address or surname.','error');return}
+ busy=true;button.disabled=true;button.textContent='Sending secure link…';
+ try{
+  const result=await pastorRequestLogin(identifier);
+  say(result.message||'If the details match an eligible registration, a secure sign-in link has been sent to the registered email address.','ok');
+  button.textContent='Send another sign-in link';
+ }catch(error){
+  say(error.message||'We could not request a sign-in link. Please try again.','error');
+  button.textContent='Send secure sign-in link';
+ }finally{busy=false;button.disabled=false}
+});
+
+pastorSession().then(async user=>{
+ if(!user?.id)return;
+ try{await pastorClaim();location.replace('./pastor-dashboard.html')}
+ catch{say('You are signed in, but this email is not linked to an eligible pastor registration. Contact the church office for help.','error')}
+});
