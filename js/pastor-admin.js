@@ -182,7 +182,8 @@ async function act(action, id) {
   state.busy.add(id);
   renderList();
   try {
-    const result = await rpc('pastor_admin_set_status', { p_key: state.key, p_id: id, p_status: action });
+    const databaseStatus = ({ publish: 'published', reject: 'rejected', pending: 'pending' })[action] || action;
+    const result = await rpc('pastor_admin_set_status', { p_key: state.key, p_id: id, p_status: databaseStatus });
     state.detail.delete(id);
     await load(false);
     say(action === 'publish'
