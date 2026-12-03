@@ -15,9 +15,9 @@ try {
 if (receipt && receipt.reference) {
   const name = String(receipt.name || '').trim();
   const office = positionLabel(receipt.position);
-  title.textContent = name ? 'Thank you, ' + name : 'Registration received';
+  title.textContent = name ? 'Registration successful, ' + name : 'Registration successful!';
   copy.textContent = 'Your ' + office.toLowerCase() + ' registration for ' + (receipt.church || 'your church') +
-    ' has reached the church office. It will be reviewed, and you will appear in the Connect With Our Pastors directory once it is published.';
+    ' has been submitted successfully for church review. You can now log in using your registered email address or surname. No password is needed.';
   refValue.textContent = receipt.reference;
   try { sessionStorage.removeItem('lb-pastor-receipt'); } catch { /* private mode */ }
 } else {
