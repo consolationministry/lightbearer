@@ -123,16 +123,83 @@ function wirePaymentFilters() {
 }
 
 function render() {
+  const profiles = queue.profiles || [];
+  const programmes = queue.programmes || [];
+  const reports = queue.reports || [];
+  const gallery = queue.gallery || [];
+  const payments = queue.payments || [];
+  const summary = queue.payment_summary || {};
   const counts = {
-    profiles: queue.profiles?.length || 0,
-    programmes: queue.programmes?.length || 0,
-    reports: queue.reports?.length || 0,
-    gallery: queue.gallery?.length || 0,
-    payments: queue.payments?.length || 0
+    profiles: profiles.length,
+    programmes: programmes.length,
+    reports: reports.length,
+    gallery: gallery.length,
+    payments: payments.length
   };
-  $('#er-stats').innerHTML = statusCard('Profile changes', counts.profiles) + statusCard('Programmes', counts.programmes) + statusCard('Church reports', counts.reports) + statusCard('Gallery photos', counts.gallery) + statusCard('Total received', '₦' + Number(queue.payment_summary?.total_received || 0).toLocaleString());
-  Object.entries(counts).forEach(([key, value]) => { const count = $('#count-' + key); if (count) count.textContent = value; });
-  $('#er-queue').innerHTML = ({ profiles: renderProfiles, programmes: renderProgrammes, reports: renderReports, gallery: renderGallery, payments: renderPayments }[tab])();
+  Object.entries(counts).forEach(([key, value]) => {
+    const count = $('#count-' + key);
+    if (count) count.textContent = value;
+  });
+
+  const latest = (rows, dateKey = 'created_at') => {
+    const dates = rows.map(row => new Date(row[dateKey]).getTime()).filter(Number.isFinite);
+    return dates.length ? new Date(Math.max(...dates)).toLocaleDateString() : '—';
+  };
+  const oldest = (rows, dateKey = 'created_at') => {
+    const dates = rows.map(row => new Date(row[dateKey]).getTime()).filter(Number.isFinite);
+    if (!dates.length) return '—';
+    const days = Math.max(0, Math.floor((Date.now() - Math.min(...dates)) / 86400000));
+    return days === 0 ? 'Today' : days + (days === 1 ? ' day' : ' days');
+  };
+  const dashboard = {
+    profiles: {
+      title: 'Profile review dashboard',
+      description: 'A focused workspace for pastor and elder profile changes awaiting an Elders decision.',
+      cards: [['Awaiting review', profiles.length], ['Latest submission', latest(profiles)], ['Oldest pending', oldest(profiles)]],
+      note: 'Review submitted profile changes against the pastor’s existing public record before approving or requesting corrections.'
+    },
+    programmes: {
+      title: 'Programme review dashboard',
+      description: 'Manage special programme submissions, event details and supporting flyers.',
+      cards: [['Awaiting review', programmes.length], ['Latest submission', latest(programmes)], ['Oldest pending', oldest(programmes)]],
+      note: 'Check programme title, venue, schedule and flyer details before recording a decision.'
+    },
+    reports: {
+      title: 'Church reports dashboard',
+      description: 'A dedicated queue for church reports and their supporting documents.',
+      cards: [['Awaiting review', reports.length], ['Latest report', latest(reports)], ['Oldest pending', oldest(reports)]],
+      note: 'Read each report and its attachments carefully. Add clear written feedback whenever changes or rejection are requested.'
+    },
+    gallery: {
+      title: 'Gallery review dashboard',
+      description: 'Review submitted photographs before they are published on public pastor profiles.',
+      cards: [['Awaiting review', gallery.length], ['Latest submission', latest(gallery)], ['Oldest pending', oldest(gallery)]],
+      note: 'Use the secure image preview to check each photograph. Approved photographs are published through the protected publishing action.'
+    },
+    payments: {
+      title: 'Payments & invoices dashboard',
+      description: 'Monitor invoice records, payment progress and verified receipts.',
+      cards: [
+        ['Total received', '₦' + Number(summary.total_received || 0).toLocaleString()],
+        ['Paid invoices', Number(summary.paid_count || 0)],
+        ['Awaiting payment', Number(summary.pending_count || 0)],
+        ['Paid rate', Number(summary.paid_percent || 0) + '%']
+      ],
+      note: 'Payment records are read from the invoice ledger. Internal notes are for Elders office use and do not change payment status.'
+    }
+  }[tab] || null;
+
+  if (dashboard) {
+    $('#er-page-title').textContent = dashboard.title;
+    $('#er-page-description').textContent = dashboard.description;
+    $('#er-stats').innerHTML = dashboard.cards.map(([label, value]) => statusCard(label, value)).join('');
+    $('#er-queue').innerHTML =
+      '<section class="er-dashboard-note"><strong>Workspace guide</strong><p>' + esc(dashboard.note) + '</p></section>' +
+      '<div class="er-queue-heading"><h2>' + esc(({profiles:'Profile changes awaiting review',programmes:'Programmes awaiting review',reports:'Church reports awaiting review',gallery:'Gallery photos awaiting review',payments:'Invoice ledger'}[tab])) + '</h2><span>' + (tab === 'payments' ? payments.length : counts[tab]) + ' records</span></div>' +
+      ({ profiles: renderProfiles, programmes: renderProgrammes, reports: renderReports, gallery: renderGallery, payments: renderPayments }[tab])();
+    document.title = dashboard.title + ' · Lightbearer';
+  }
+
   wirePaymentFilters();
   wireInvoiceNotes();
   document.querySelectorAll('[data-review]').forEach((button) => button.addEventListener('click', () => review(button)));
