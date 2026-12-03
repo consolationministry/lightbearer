@@ -12,7 +12,7 @@
 .ea-nav a.active .ea-nav-icon{background:#dce6ff;color:#2448b5}
 .ea-nav-count{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:20px;background:#f0f3f9;color:#66748e;display:grid;place-items:center;font-size:10px}
 .ea-sidebar-bottom{margin-top:auto;padding:14px 7px 0;border-top:1px solid #e9edf5;display:grid;gap:7px}
-.ea-sidebar-bottom a,.ea-sidebar-bottom button{border:0;background:none;text-align:left;text-decoration:none;color:#64738d;font:700 11px inherit;padding:9px 5px;cursor:pointer}
+.ea-sidebar-bottom a,.ea-sidebar-bottom button{border:0;background:none;text-align:left;text-decoration:none;color:#64738d;font:inherit;font-size:11px;font-weight:700;padding:9px 5px;cursor:pointer}
 .ea-sidebar-bottom button{color:#a13a45}
 .ea-main-wrap{min-height:100vh;margin-left:270px;min-width:0}
 .ea-topbar{height:72px;position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #e6eaf2;display:flex;align-items:center;gap:13px;padding:0 clamp(18px,3vw,36px)}
