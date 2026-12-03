@@ -22,7 +22,10 @@ form.addEventListener('submit',async event=>{
   await enterPortal();
  }catch(error){
   pastorClearSession();
-  say(error.message||'We could not sign you in. Check your details and try again.','error');
+  const messageText = error instanceof TypeError && /fetch/i.test(error.message)
+   ? 'The sign-in service could not be reached. Pastor Portal login is currently paused while secure account access is finalized. Your registration remains saved; please contact the church office for assistance.'
+   : (error.message || 'Pastor Portal sign-in is currently unavailable. Your registration remains saved; please contact the church office for assistance.');
+  say(messageText,'error');
   button.textContent='Login';
  }finally{busy=false;button.disabled=false}
 });
