@@ -17,7 +17,6 @@
       <img src="./assets/lightbearer-icon-512.png" alt="">
       <span><strong>C&amp;S Bible Church</strong><small>Lightbearer</small></span>
     </a>
-    <a class="pm-header-link" href="./pastor-registration.html">Register a minister</a>
   </header>
 
   <div class="pm-hero">
@@ -30,7 +29,7 @@
     <div class="pm-card" style="margin-bottom:1rem">
       <div class="pm-toolbar">
         <label class="pm-field"><span>Search</span><input id="dir-search" type="search" placeholder="Name, church or town" autocomplete="off"></label>
-        <label class="pm-field"><span>State</span><input id="dir-state" type="text" list="state-options" placeholder="All states" autocomplete="off"><datalist id="state-options"></datalist></label>
+        <label class="pm-field"><span>State</span><div class="pm-select"><select id="dir-state"><option value="">All states</option></select></div></label>
         <label class="pm-field"><span>&nbsp;</span><button type="button" class="pm-secondary" id="dir-clear" style="min-height:46px">Clear filters</button></label>
       </div>
       <p class="pm-upload-note" id="dir-count" style="margin:0">Loading pastors…</p>
@@ -40,7 +39,7 @@
     <div class="pm-empty" id="dir-empty" hidden></div>
   </main>
 
-  <p class="pm-footer">Profiles are published by the church office. <a href="./pastor-registration.html">Register a pastor or elder</a></p>
+  <p class="pm-footer">Profiles are published by the church office.</p>
   <script type="module" src="./js/pastors.js"></script>
 </body>
 </html>

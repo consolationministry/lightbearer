@@ -55,25 +55,66 @@ export function newFolder() {
   return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export function resizeImage(file, maxSide = 1400, quality = 0.84) {
+function loadImageElement(file) {
   return new Promise((resolve, reject) => {
-    if (!file || !/^image\//.test(file.type)) { reject(new Error('Choose a JPEG, PNG or WebP photograph.')); return; }
-    if (file.size > 15 * 1024 * 1024) { reject(new Error('That photograph is larger than 15MB. Please choose a smaller one.')); return; }
     const url = URL.createObjectURL(file);
     const image = new Image();
-    image.onload = () => {
-      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
-      const context = canvas.getContext('2d');
-      context.fillStyle = '#ffffff';
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('That photograph could not be processed.'))), 'image/jpeg', quality);
-    };
-    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That photograph could not be read.')); };
+    image.decoding = 'async';
+    image.onload = () => resolve({ image, url });
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('read')); };
     image.src = url;
   });
+}
+
+async function decodeImage(file) {
+  // createImageBitmap decodes formats the <img> path rejects on some browsers,
+  // so try it first and fall back to an element decode.
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file);
+      return { image: bitmap, url: '' };
+    } catch { /* fall through */ }
+  }
+  return loadImageElement(file);
+}
+
+export async function resizeImage(file, maxSide = 1400, quality = 0.84) {
+  const label = String((file && file.name) || 'That photograph');
+  if (!file) throw new Error('Choose a photograph.');
+  const type = String(file.type || '').toLowerCase();
+  if (type && !/^image\//.test(type)) throw new Error(label + ' is not a photograph. Choose a JPEG, PNG or WebP image.');
+  if (file.size > 25 * 1024 * 1024) throw new Error('That photograph is larger than 25MB. Please choose a smaller one.');
+
+  let decoded;
+  try {
+    decoded = await decodeImage(file);
+  } catch {
+    throw new Error('"' + label + '" could not be read. Save it as a JPEG photograph (or take the picture again) and try once more.');
+  }
+  const source = decoded.image;
+  const width = source.width || source.naturalWidth || 0;
+  const height = source.height || source.naturalHeight || 0;
+  if (!width || !height) {
+    if (decoded.url) URL.revokeObjectURL(decoded.url);
+    throw new Error('"' + label + '" could not be read. Save it as a JPEG photograph and try once more.');
+  }
+  const scale = Math.min(1, maxSide / Math.max(width, height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('This browser could not prepare the photograph. Try a different browser.');
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  try {
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  } catch {
+    throw new Error('"' + label + '" could not be read. Save it as a JPEG photograph and try once more.');
+  } finally {
+    if (decoded.url) URL.revokeObjectURL(decoded.url);
+    if (typeof source.close === 'function') source.close();
+  }
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+  if (!blob) throw new Error('"' + label + '" could not be prepared. Save it as a JPEG photograph and try once more.');
+  return blob;
 }

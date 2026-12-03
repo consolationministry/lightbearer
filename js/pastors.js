@@ -66,7 +66,7 @@ async function load() {
     }
     countLabel.textContent = list.length
       ? list.length + (list.length === 1 ? ' minister' : ' ministers') + (search || state ? ' matching your filters' : ' published')
-      : 'No profiles to show yet.';
+      : '';
   } catch (error) {
     if (id !== requestId) return;
     grid.innerHTML = '';
@@ -93,11 +93,12 @@ clearButton.addEventListener('click', () => {
 fetch('./data/nigeria-locations.json')
   .then((response) => (response.ok ? response.json() : null))
   .then((data) => {
-    const list = document.querySelector('#state-options');
+    const list = document.querySelector('#dir-state');
     if (list && data && Array.isArray(data.states)) {
-      list.innerHTML = data.states.map((s) => '<option value="' + escapeHtml(s.name) + '"></option>').join('');
+      list.innerHTML = '<option value="">All states</option>' +
+        data.states.map((s) => '<option value="' + escapeHtml(s.name) + '">' + escapeHtml(s.name) + '</option>').join('');
     }
   })
-  .catch(() => { /* filter still works by typing */ });
+  .catch(() => { /* the search box still filters by state name */ });
 
 load();

@@ -98,6 +98,7 @@
 .pm-field { display: grid; gap: .35rem; min-width: 0; font-size: .82rem; font-weight: 600; color: var(--p-muted); }
 .pm-field > span { display: flex; align-items: center; gap: .3rem; }
 .pm-field .req { color: var(--p-accent); }
+.pm-field .opt { font-style: normal; font-weight: 600; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: #8b82a6; }
 .pm-field input, .pm-field select, .pm-field textarea {
   width: 100%; min-height: 46px; padding: .68rem .8rem;
   border: 1px solid #d7c9ef; border-radius: 12px; background: #fff;
@@ -110,6 +111,40 @@
 .pm-field input::placeholder, .pm-field textarea::placeholder { color: #9d94b6; }
 .pm-field small { font-weight: 400; font-size: .75rem; color: #857c9e; line-height: 1.45; }
 .pm-field.invalid input, .pm-field.invalid select, .pm-field.invalid textarea { border-color: var(--p-bad); }
+
+/* State and Local Government Area dropdowns: one tap, no typing. */
+.pm-select { position: relative; display: block; }
+.pm-select select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b21b6' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .9rem center;
+  background-size: 15px 15px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.pm-select select:disabled {
+  background-color: #f6f2ff;
+  color: #8b82a6;
+  cursor: not-allowed;
+}
+.pm-select select option { color: var(--p-ink); background: #fff; }
+.pm-toolbar .pm-select select { min-height: 46px; }
+
+.pm-hero-chips {
+  position: relative; z-index: 1;
+  list-style: none; margin: 1rem 0 0; padding: 0;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem;
+}
+.pm-hero-chips li {
+  padding: .34rem .78rem; border-radius: 99px;
+  background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.24);
+  color: rgba(255,255,255,.94);
+  font: 600 .72rem 'Manrope', system-ui, sans-serif; letter-spacing: .01em;
+}
 
 .pm-choice { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
 .pm-choice label {
@@ -145,6 +180,8 @@
   color: var(--p-primary); font: 600 .74rem 'Manrope', sans-serif; cursor: pointer; padding: .5rem;
 }
 .pm-photo-add span { font-size: 1.5rem; line-height: 1; }
+.pm-photo-add.wide { aspect-ratio: 16 / 9; max-width: 280px; width: 100%; }
+.pm-thumb.wide { aspect-ratio: 16 / 9; max-width: 280px; width: 100%; }
 .pm-photo-add:active { transform: scale(.99); }
 .pm-photo-add input { display: none; }
 .pm-upload-note { font-size: .75rem; color: #857c9e; margin-top: .5rem; line-height: 1.5; }
@@ -195,6 +232,7 @@
 .pm-progress::-webkit-scrollbar { display: none; }
 .pm-progress span { flex: 0 0 auto; padding: .3rem .65rem; border-radius: 99px; font: 600 .7rem 'Manrope', sans-serif; color: #857c9e; background: #fff; border: 1px solid var(--p-line); }
 .pm-progress span.done { color: var(--p-primary); background: var(--p-soft); border-color: #d3c1f2; }
+.pm-progress span.done::before { content: '\2713'; margin-right: .28rem; font-size: .66rem; }
 
 .pm-footer { padding: 1.6rem 1rem 3rem; text-align: center; font-size: .75rem; color: #857c9e; }
 .pm-footer a { color: var(--p-primary); text-decoration: none; font-weight: 600; }
@@ -314,3 +352,7 @@
 .pm-modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: 1rem; }
 .pm-edit-grid { display: grid; gap: .7rem; grid-template-columns: 1fr; }
 @media (min-width: 700px) { .pm-edit-grid { grid-template-columns: 1fr 1fr; } }
+
+@media (max-width: 560px) {
+  .pm-photo-add.wide, .pm-thumb.wide { max-width: 100%; }
+}

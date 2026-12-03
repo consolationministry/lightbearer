@@ -1,5 +1,5 @@
 import { isConfigured, newFolder, resizeImage, rpc, uploadPhoto } from './pastor-api.js';
-import { digits, escapeHtml, lgaList, timeRange } from './pastor-format.js';
+import { digits, escapeHtml, timeRange } from './pastor-format.js';
 
 const form = document.querySelector('#pastor-form');
 const submitButton = document.querySelector('#submit-button');
@@ -31,6 +31,27 @@ function setStatus(element, message, kind) {
 }
 
 /* ------------------------------------------------------------------ states */
+const stateHint = document.querySelector('#state-hint');
+const lgaHint = document.querySelector('#lga-hint');
+
+function fallbackToTyping(message) {
+  // If the Nigerian locations file cannot load, keep the form usable by
+  // swapping the two dropdowns for plain text fields (same field names).
+  [['state', 'State', 40], ['lga', 'Local Government Area', 60]].forEach(([name, label, max]) => {
+    const field = form.elements[name];
+    if (!field || field.tagName !== 'SELECT') return;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.name = name;
+    input.maxLength = max;
+    input.required = true;
+    input.placeholder = 'Type the ' + label.toLowerCase();
+    input.value = field.value || '';
+    field.parentElement.replaceWith(input);
+  });
+  if (lgaHint) lgaHint.textContent = message;
+}
+
 async function loadLocations() {
   try {
     const response = await fetch('./data/nigeria-locations.json', { cache: 'force-cache' });
@@ -40,43 +61,44 @@ async function loadLocations() {
   } catch {
     locations = null;
   }
-  if (!locations) {
-    lgaInput.disabled = false;
-    lgaInput.removeAttribute('list');
-    document.querySelector('#lga-hint').textContent = 'Type the Local Government Area.';
+  if (!locations || !locations.length) {
+    locations = null;
+    fallbackToTyping('The state list could not load, so type the state and Local Government Area for now.');
     return;
   }
-  document.querySelector('#state-options').innerHTML =
-    locations.map((s) => '<option value="' + escapeHtml(s.name) + '"></option>').join('');
+  if (stateInput.tagName === 'SELECT') {
+    stateInput.innerHTML = '<option value="">Choose a state</option>' +
+      locations.map((entry) => '<option value="' + escapeHtml(entry.name) + '">' + escapeHtml(entry.name) + '</option>').join('');
+    if (stateHint) stateHint.textContent = locations.length + ' states and the FCT. Choose from the list.';
+  }
 }
 
 function stateEntry(value) {
   if (!locations || !value) return null;
   const needle = String(value).trim().toLowerCase();
-  return locations.find((s) => s.name.toLowerCase() === needle) || null;
+  return locations.find((entry) => entry.name.toLowerCase() === needle) || null;
 }
 
 function refreshLgas() {
+  if (!locations || !lgaInput || lgaInput.tagName !== 'SELECT') return;
   const entry = stateEntry(stateInput.value);
-  const datalist = document.querySelector('#lga-options');
+  const previous = lgaInput.value;
   if (!entry) {
-    datalist.innerHTML = '';
+    lgaInput.innerHTML = '<option value="">Choose a state first</option>';
     lgaInput.value = '';
     lgaInput.disabled = true;
-    lgaInput.placeholder = 'Choose a state first';
-    document.querySelector('#lga-hint').textContent = 'Local Government Areas load after you choose a state.';
+    if (lgaHint) lgaHint.textContent = 'Local Government Areas load automatically when you choose a state.';
     return;
   }
-  const names = entry.lgas.map((l) => l.name);
-  datalist.innerHTML = names.map((n) => '<option value="' + escapeHtml(n) + '"></option>').join('');
+  lgaInput.innerHTML = '<option value="">Choose an LGA</option>' +
+    entry.lgas.map((l) => '<option value="' + escapeHtml(l.name) + '">' + escapeHtml(l.name) + '</option>').join('');
   lgaInput.disabled = false;
-  lgaInput.placeholder = 'Start typing…';
-  document.querySelector('#lga-hint').textContent = names.length + ' Local Government Areas in ' + entry.name + '.';
-  if (lgaInput.value && !names.some((n) => n.toLowerCase() === lgaInput.value.trim().toLowerCase())) lgaInput.value = '';
+  const match = entry.lgas.find((l) => l.name.toLowerCase() === String(previous).trim().toLowerCase());
+  lgaInput.value = match ? match.name : '';
+  if (lgaHint) lgaHint.textContent = entry.lgas.length + ' Local Government Areas in ' + entry.name + '.';
 }
 
-stateInput.addEventListener('input', refreshLgas);
-stateInput.addEventListener('change', refreshLgas);
+stateInput.addEventListener('change', () => { refreshLgas(); updateProgress(); review(); });
 
 /* ------------------------------------------------------------------ photos */
 function renderPhotos() {
@@ -98,25 +120,30 @@ function renderPhotos() {
     const add = document.createElement('label');
     add.className = 'pm-photo-add';
     add.innerHTML = '<span>+</span>Add photo (' + photos.length + '/' + MAX_PHOTOS + ')' +
-      '<input type="file" accept="image/jpeg,image/png,image/webp" multiple>';
+      '<input type="file" accept="image/*" multiple>';
     add.querySelector('input').addEventListener('change', async (event) => {
       const files = Array.from(event.target.files || []);
       event.target.value = '';
       if (!files.length) return;
       setStatus(photoStatus, 'Preparing photographs…', 'info');
+      const failed = [];
       for (const file of files) {
         if (photos.length >= MAX_PHOTOS) break;
         try {
           const blob = await resizeImage(file, 1400, 0.84);
           photos.push({ blob, preview: URL.createObjectURL(blob) });
         } catch (error) {
-          setStatus(photoStatus, error.message, 'error');
-          renderPhotos();
-          return;
+          failed.push(error.message || 'A photograph could not be read.');
         }
+        if (photos.length === MAX_PHOTOS) break;
       }
-      setStatus(photoStatus, photos.length + (photos.length === 1 ? ' photograph added.' : ' photographs added.'), 'ok');
       renderPhotos();
+      if (failed.length) {
+        const added = photos.length ? ' The other photographs were added.' : '';
+        setStatus(photoStatus, failed[0] + added, 'error');
+      } else if (photos.length) {
+        setStatus(photoStatus, photos.length + (photos.length === 1 ? ' photograph added.' : ' photographs added.'), 'ok');
+      }
     });
     photoGrid.appendChild(add);
   }
@@ -126,8 +153,7 @@ function renderChurchPhoto() {
   churchWrap.innerHTML = '';
   if (churchPhoto) {
     const figure = document.createElement('figure');
-    figure.className = 'pm-thumb';
-    figure.style.maxWidth = '150px';
+    figure.className = 'pm-thumb wide';
     figure.innerHTML = '<img alt="" src="' + churchPhoto.preview + '"><button type="button" aria-label="Remove church photograph">&times;</button>';
     figure.querySelector('button').addEventListener('click', () => {
       churchPhoto = null;
@@ -137,9 +163,8 @@ function renderChurchPhoto() {
     return;
   }
   const add = document.createElement('label');
-  add.className = 'pm-photo-add';
-  add.style.maxWidth = '150px';
-  add.innerHTML = '<span>+</span>Church photo<input type="file" accept="image/jpeg,image/png,image/webp">';
+  add.className = 'pm-photo-add wide';
+  add.innerHTML = '<span>+</span>Church photo<input type="file" accept="image/*">';
   add.querySelector('input').addEventListener('change', async (event) => {
     const file = (event.target.files || [])[0];
     event.target.value = '';
@@ -228,12 +253,12 @@ function programmeProblems() {
   return '';
 }
 
-function sectionProblems(step) {
+function sectionProblems(step, highlight = true) {
   const problems = [];
   const value = (name) => String((form.elements[name] || {}).value || '').trim();
   const mark = (name, bad) => {
     const field = form.elements[name];
-    if (field && field.closest('.pm-field')) field.closest('.pm-field').classList.toggle('invalid', !!bad);
+    if (highlight && field && field.closest('.pm-field')) field.closest('.pm-field').classList.toggle('invalid', !!bad);
   };
   if (step === 2) {
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value('email'));
@@ -329,7 +354,7 @@ form.addEventListener('input', (event) => {
 function updateProgress() {
   document.querySelectorAll('.pm-progress [data-step]').forEach((chip) => {
     const step = Number(chip.dataset.step);
-    const done = step === 1 ? true : step === 6 ? false : sectionProblems(step).length === 0;
+    const done = step === 1 ? true : step === 6 ? false : sectionProblems(step, false).length === 0;
     chip.classList.toggle('done', done);
   });
 }

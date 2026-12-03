@@ -24,6 +24,11 @@
     <span class="pm-kicker">Ministers registration</span>
     <h1>Pastors &amp; Elders</h1>
     <p>Register yourself or a minister of the church. Every submission is reviewed by the church office before it appears in the public pastors directory.</p>
+    <ul class="pm-hero-chips">
+      <li>No account needed</li>
+      <li>1 to 5 photographs</li>
+      <li>Reviewed by the church office</li>
+    </ul>
   </div>
 
   <nav class="pm-progress" aria-label="Form sections">
@@ -78,7 +83,7 @@
           <div><h2>Photographs</h2><p>Add between 1 and 5 clear photographs. The first one becomes the profile photograph.</p></div>
         </div>
         <div class="pm-photos" id="photo-grid"></div>
-        <p class="pm-upload-note">JPEG, PNG or WebP. Photographs are resized before upload. Use front-facing, well-lit pictures in modest dress.</p>
+        <p class="pm-upload-note">Any photograph from your phone (JPEG, PNG, WebP or HEIC, up to 25MB). Pictures are resized before upload. Use front-facing, well-lit pictures in modest dress.</p>
         <div class="pm-status" id="photo-status" role="status" aria-live="polite"></div>
       </section>
 
@@ -89,26 +94,37 @@
         </div>
         <div class="pm-grid two">
           <label class="pm-field"><span>Church name <i class="req">*</i></span><input name="church_name" type="text" maxlength="120" placeholder="e.g. C&S Bible Church, Ibadan" required></label>
+          <label class="pm-field"><span>Town / community</span><input name="town" type="text" maxlength="80" placeholder="e.g. Ojoo" autocomplete="address-level3"></label>
+        </div>
+        <div class="pm-grid two" style="margin-top:.85rem">
           <label class="pm-field"><span>State <i class="req">*</i></span>
-            <input name="state" type="text" list="state-options" placeholder="Start typing…" maxlength="40" required autocomplete="address-level1">
-            <datalist id="state-options"></datalist>
+            <div class="pm-select">
+              <select name="state" id="state-select" required autocomplete="address-level1" aria-describedby="state-hint">
+                <option value="">Choose a state</option>
+              </select>
+            </div>
+            <small id="state-hint">Choose from the list. No typing needed.</small>
           </label>
           <label class="pm-field"><span>Local Government Area <i class="req">*</i></span>
-            <input name="lga" type="text" list="lga-options" placeholder="Choose a state first" maxlength="60" required autocomplete="address-level2" disabled>
-            <datalist id="lga-options"></datalist>
-            <small id="lga-hint">Local Government Areas load after you choose a state.</small>
+            <div class="pm-select">
+              <select name="lga" id="lga-select" required disabled aria-describedby="lga-hint">
+                <option value="">Choose a state first</option>
+              </select>
+            </div>
+            <small id="lga-hint">Local Government Areas load automatically when you choose a state.</small>
           </label>
-          <label class="pm-field"><span>Town / community</span><input name="town" type="text" maxlength="80" placeholder="e.g. Ojoo" autocomplete="address-level3"></label>
         </div>
         <div class="pm-grid" style="margin-top:.85rem">
           <label class="pm-field"><span>Church address <i class="req">*</i></span>
             <textarea name="church_address" rows="3" maxlength="300" placeholder="Street, area and landmark of the church" required></textarea>
-            <small>Type the address yourself. Suggestions appear only when the church office has enabled maps lookup.</small>
+            <small>Street, area and a nearby landmark help people find the church.</small>
           </label>
         </div>
         <div class="pm-grid two" style="margin-top:.85rem">
-          <div class="pm-field"><span>Church photograph</span><div id="church-photo-wrap"></div></div>
-          <div class="pm-field"><span>Optional</span><p class="pm-upload-note" style="margin:0">A picture of the church building or auditorium. Shown on the public profile when supplied.</p></div>
+          <div class="pm-field"><span>Church photograph <em class="opt">Optional</em></span>
+            <div id="church-photo-wrap"></div>
+            <small>A picture of the church building or auditorium. Shown on the public profile when supplied.</small>
+          </div>
         </div>
       </section>
 
