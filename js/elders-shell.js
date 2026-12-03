@@ -47,7 +47,13 @@ requireEldersAdmin().then(admin => {
     '<a href="'+item.href+'" class="'+(active(item)?'active':'')+'" '+(active(item)?'aria-current="page"':'')+'><span class="ea-nav-icon" aria-hidden="true">'+item.icon+'</span><span>'+item.label+'</span></a>'
   ).join('');
   $('#ea-identity').textContent = admin.email || 'Authorised administrator';
-  $('#ea-role').textContent = String(admin.role || 'administrator').replaceAll('_',' ');
+  const pageTitles = { profiles:'Profile Reviews', programmes:'Programme Reviews', reports:'Church Reports', gallery:'Gallery Reviews', payments:'Payments & Invoices' };
+  const pageTitle = page === 'elders-reviews.html'
+    ? (pageTitles[tab] || 'Review Centre')
+    : page === 'elders-manage-admins.html'
+      ? (location.hash === '#audit' ? 'Administrator Activity' : 'Manage Administrators')
+      : (location.hash === '#records' ? 'Pastor & Elder Records' : 'Administration Dashboard');
+  $('#ea-role').textContent = pageTitle;
   $('#ea-logout').addEventListener('click', logoutElders);
   $('#ea-logout-side')?.addEventListener('click', logoutElders);
   initDrawer();
