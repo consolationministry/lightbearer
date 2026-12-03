@@ -32,10 +32,14 @@ Deno.serve(async req=>{
   const referer=req.headers.get("referer")||"";
   let callback="https://consolationministry.github.io/lightbearer/pastor-payment-callback.html";
   try{const u=new URL(referer);if(u.origin===origin&&u.pathname.startsWith("/lightbearer/"))callback=u.origin+u.pathname.replace(/[^/]*$/,"pastor-payment-callback.html")}catch{}
+  const {error:lockError}=await admin.from("pastor_invoices").update({paystack_reference:ref,status:"processing"}).eq("id",invoice.id).eq("submission_id",account.submission_id).eq("status","pending");
+  if(lockError)return reply({error:"The invoice could not be prepared for checkout. Please try again."},500);
   const init=await fetch("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{Authorization:"Bearer "+paystackKey,"Content-Type":"application/json"},body:JSON.stringify({email:userData.user.email,amount:Math.round(Number(invoice.amount)*100),currency:"NGN",reference:ref,callback_url:callback,metadata:{invoice_id:invoice.id,submission_id:account.submission_id,invoice_type:invoice.invoice_type}})});
   const result=await init.json();
-  if(!init.ok||!result.status||!result.data?.authorization_url)return reply({error:result.message||"Paystack could not start checkout."},502);
-  await admin.from("pastor_invoices").update({paystack_reference:ref,status:"processing"}).eq("id",invoice.id).eq("submission_id",account.submission_id);
+  if(!init.ok||!result.status||!result.data?.authorization_url){
+   await admin.from("pastor_invoices").update({paystack_reference:null,status:"pending"}).eq("id",invoice.id).eq("submission_id",account.submission_id).eq("status","processing");
+   return reply({error:result.message||"Paystack could not start checkout."},502);
+  }
   return reply({authorization_url:result.data.authorization_url,reference:ref});
  }
  if(body.action==="verify"){
