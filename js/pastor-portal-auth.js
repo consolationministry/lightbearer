@@ -44,3 +44,20 @@ export async function pastorSignedFileUrl(path,expiresIn=3600) {
 }
 
 export function pastorAccessToken(){return sessionRead()?.access_token||''}
+
+export async function pastorChangePassword(password){
+ const s=sessionRead();if(!s?.access_token)throw new Error('Sign in again before changing your password.');
+ if(String(password||'').length<8)throw new Error('Use at least 8 characters for your new password.');
+ const r=await fetch(BASE+'/auth/v1/user',{method:'PUT',headers:headers(s.access_token),body:JSON.stringify({password})});
+ return parse(r);
+}
+export async function pastorSendPasswordReset(email,redirectTo){
+ const r=await fetch(BASE+'/auth/v1/recover?redirect_to='+encodeURIComponent(redirectTo),{method:'POST',headers:headers(),body:JSON.stringify({email:String(email||'').trim().toLowerCase()})});
+ return parse(r);
+}
+export async function pastorCompletePasswordReset(accessToken,password){
+ if(!accessToken)throw new Error('The password reset link is invalid or expired. Request a new link.');
+ if(String(password||'').length<8)throw new Error('Use at least 8 characters for your new password.');
+ const r=await fetch(BASE+'/auth/v1/user',{method:'PUT',headers:headers(accessToken),body:JSON.stringify({password})});
+ return parse(r);
+}
