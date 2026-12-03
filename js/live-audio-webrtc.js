@@ -193,6 +193,69 @@ export function resolveCaptureSettings(profile, settings) {
   return resolved;
 }
 
+// Live listener stream encoding. The mesh used to cap every listener at
+// 64 kbps mono no matter what was captured, which is fine for one talker but
+// thins cymbals, strings and overlapping voices: a choir or a band arriving as
+// 64 kbps mono is exactly the "joined and muffled" sound operators reported
+// even when the saved recording was clean. Music broadcasts now carry stereo
+// Opus at 128 kbps and voice broadcasts stay mono at 64 kbps, and both are
+// written into the SDP so the browser actually sends it (without the fmtp
+// parameters Chrome negotiates mono and ignores the raised bitrate).
+export const LIVE_AUDIO_STREAM_ENCODING = Object.freeze({
+  music: Object.freeze({ stereo: true, maxBitrate: 128000, maxAverageBitrate: 128000 }),
+  voice: Object.freeze({ stereo: false, maxBitrate: 64000, maxAverageBitrate: 64000 })
+});
+
+export function getLiveAudioStreamEncoding(profile) {
+  return profile === "music" ? LIVE_AUDIO_STREAM_ENCODING.music : LIVE_AUDIO_STREAM_ENCODING.voice;
+}
+
+// Rewrites the Opus fmtp line of an SDP so stereo, FEC and the bitrate ceiling
+// are explicit. Stereo audio over Opus needs both rtpmap channel count 2 and
+// stereo=1/sprop-stereo=1; in-band FEC keeps brief packet loss from becoming a
+// click, and disabling DTX stops short instrument tails being dropped to zero
+// between notes. Anything that is not an Opus SDP (or a test double) is
+// returned untouched, so a munging failure can never break a join.
+export function tuneOpusSdp(sdp, options) {
+  if (typeof sdp !== "string" || !sdp) return sdp;
+  const opts = options || {};
+  const stereo = opts.stereo === true;
+  const maxAverageBitrate = Number(opts.maxAverageBitrate);
+  const opus = sdp.match(/a=rtpmap:(\d+) opus\/48000\/\d/i);
+  if (!opus) return sdp;
+  const payload = opus[1];
+  // Stereo needs the rtpmap channel count raised to 2; a mono profile keeps
+  // whatever the browser already wrote, because rewriting it changes nothing
+  // and some browsers reject an unfamiliar /1 spelling.
+  let next = stereo
+    ? sdp.replace(
+      new RegExp("a=rtpmap:" + payload + " opus/48000/\\d", "i"),
+      "a=rtpmap:" + payload + " opus/48000/2"
+    )
+    : sdp;
+  const fmtpRegex = new RegExp("a=fmtp:" + payload + " ([^\\r\\n]*)");
+  const existing = next.match(fmtpRegex);
+  const params = new Map();
+  if (existing) {
+    String(existing[1] || "").split(";").forEach(part => {
+      const equals = part.indexOf("=");
+      const key = (equals === -1 ? part : part.slice(0, equals)).trim();
+      if (!key) return;
+      params.set(key, equals === -1 ? "" : part.slice(equals + 1).trim());
+    });
+  }
+  params.set("stereo", stereo ? "1" : "0");
+  params.set("sprop-stereo", stereo ? "1" : "0");
+  params.set("useinbandfec", "1");
+  params.set("usedtx", "0");
+  if (Number.isFinite(maxAverageBitrate) && maxAverageBitrate >= 6000) {
+    params.set("maxaveragebitrate", String(Math.round(Math.min(510000, maxAverageBitrate))));
+  }
+  const line = "a=fmtp:" + payload + " " + Array.from(params, ([key, value]) => (value ? key + "=" + value : key)).join(";");
+  if (existing) return next.replace(fmtpRegex, line);
+  return next.replace(/(a=rtpmap:\d+ opus\/48000\/\d[^\r\n]*\r?\n)/i, "$1" + line + "\r\n");
+}
+
 export const AUDIO_PRESETS = Object.freeze({
   flat: { label: "Flat (default)", values: {} },
   voice: { label: "Clear voice", values: { highpass: 90, eq250: -3, eq500: -2, eq2000: 3, eq4000: 4, mid: 2, midFreq: 2800 } },
@@ -373,9 +436,9 @@ export function readLiveAudioPeerStats(report) {
 export async function createLiveAudioMicEngine(options) {
   const opts = options || {};
   const captureProfile = opts.captureProfile === "music" ? "music" : "voice";
-  // Music capture is a recording path: steady clock, 48 kHz, full band, and a
-  // final peak limiter after the auto level. Live streaming alone keeps the
-  // lower-latency interactive defaults.
+  // Music capture is the full-quality path used by both the live stream and
+  // recordings: steady clock, 48 kHz, full band, and a final peak limiter after
+  // the auto level. Voice capture keeps the lower-latency interactive defaults.
   const highQualityCapture = opts.highQualityCapture === true || captureProfile === "music";
   if (!globalThis.navigator || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error("This browser does not support microphone access.");
@@ -735,6 +798,8 @@ export async function startLiveAudioPublisher(options) {
   let signalingStatus = "connected";
   let lastPublisherStatus = "connecting";
   const createPeerConnection = opts.createPeerConnection || makeAudioPeerConnection;
+  const streamEncoding = getLiveAudioStreamEncoding(opts.captureProfile);
+  const streamBitrate = streamEncoding.maxBitrate;
   const reportPublisherStatus = () => {
     const status = getLiveAudioPublisherAggregateStatus(
       Array.from(peers.values(), peer => peer.connectionState), signalingStatus);
@@ -938,8 +1003,8 @@ export async function startLiveAudioPublisher(options) {
             const parameters = sender.getParameters ? sender.getParameters() : {};
             const next = parameters || {};
             next.encodings = Array.isArray(next.encodings) && next.encodings.length
-              ? next.encodings.map(encoding => ({ ...encoding, maxBitrate: Math.min(Number(encoding.maxBitrate) || 64000, 64000) }))
-              : [{ maxBitrate: 64000 }];
+              ? next.encodings.map(encoding => ({ ...encoding, maxBitrate: streamBitrate }))
+              : [{ maxBitrate: streamBitrate }];
             const result = sender.setParameters(next);
             if (result && typeof result.catch === "function") result.catch(() => {});
           } catch (error) {}
@@ -973,6 +1038,14 @@ export async function startLiveAudioPublisher(options) {
       };
       await iceQueue.setRemoteDescription(message.description);
       const answer = await peer.createAnswer();
+      try {
+        if (answer && typeof answer.sdp === "string") {
+          answer.sdp = tuneOpusSdp(answer.sdp, {
+            stereo: streamEncoding.stereo,
+            maxAverageBitrate: streamEncoding.maxAverageBitrate
+          });
+        }
+      } catch (error) {}
       await peer.setLocalDescription(answer);
       channel.send({
         type: "answer",
@@ -1220,6 +1293,17 @@ export async function startLiveAudioListener(options) {
       };
       nextPeer.addTransceiver("audio", { direction: "recvonly" });
       const offer = await nextPeer.createOffer();
+      try {
+        if (offer && typeof offer.sdp === "string") {
+          // Receive side: advertise stereo Opus and in-band FEC so a music
+          // broadcast is decoded as the stereo 128 kbps it is sent as instead
+          // of being folded down to mono, and short losses are concealed.
+          offer.sdp = tuneOpusSdp(offer.sdp, {
+            stereo: true,
+            maxAverageBitrate: LIVE_AUDIO_STREAM_ENCODING.music.maxAverageBitrate
+          });
+        }
+      } catch (error) {}
       await nextPeer.setLocalDescription(offer);
       if (!channel.send({
         type: "offer",

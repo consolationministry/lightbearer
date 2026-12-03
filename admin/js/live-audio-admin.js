@@ -49,11 +49,11 @@ let pendingBroadcastFinalization = null;
 let endingBroadcastId = null;
 let unloadWarningHandler = null;
 let audioSettings = Object.assign({}, DEFAULT_AUDIO_SETTINGS);
-// Which capture profile recordings use. "music" (default) keeps instruments and
-// a speaker's full band: no browser echo cancellation, no speech noise
-// suppression, stereo when available, gentle dynamics. "voice" is the old
-// talker-only cleanup. The live listener stream always uses "voice"; this
-// choice only affects what gets recorded, offline or during a broadcast.
+// Which capture profile the mic chain uses, for the live listener stream and
+// for anything recorded (offline or during a broadcast). "music" (default)
+// keeps instruments and a speaker's full band: no browser echo cancellation, no
+// speech noise suppression, stereo when available, gentle dynamics. "voice" is
+// the old talker-only cleanup for a single speaking voice.
 const CAPTURE_PROFILE_STORAGE_KEY = "lightbearer-record-capture-profile";
 function storedCaptureProfile() {
   try {
@@ -909,6 +909,13 @@ function renderBroadcastSettings(data) {
     '<span class="audio-status-dot"></span>' + (micReady ? "Microphone is working" : "Microphone not tested") + '</div>' +
     '<label class="audio-device-select" for="audio-mic-device"><span>Select microphone</span><select id="audio-mic-device" data-audio-mic-select>' +
     renderMicrophoneOptions() + '</select></label>' +
+    '<label class="audio-device-select" for="audio-live-capture-profile"><span>Broadcast sound</span><select id="audio-live-capture-profile" data-capture-profile>' +
+    '<option value="music"' + (recordingCaptureProfile === "music" ? " selected" : "") + '>Speaker, choir &amp; instruments (stereo, no speech cleanup)</option>' +
+    '<option value="voice"' + (recordingCaptureProfile === "voice" ? " selected" : "") + '>Voice only (headphones, browser cleanup)</option></select></label>' +
+    '<p class="audio-field-note">' +
+    (recordingCaptureProfile === "music"
+      ? "This is what listeners hear and what gets recorded: full voice and instrument range in stereo. Keep the mic a little away from the speaker, aim it at the room rather than into a speaker cone, and set Mic level so the peak readout stays around -6 dB."
+      : "Voice only sends mono and lets the browser remove room noise and echo; use it for one speaking voice, not for choir or instruments.") + '</p>' +
     '<div class="audio-mic-actions">' + (isLive
       ? '<span class="audio-mic-live-indicator"><i></i>Broadcast is live</span>'
       : '<button class="button button-secondary" type="button" data-action="audio-admin-mic-test">' +
@@ -1481,10 +1488,12 @@ function updateMeter() {
   activeMicFrame = requestAnimationFrame(updateMeter);
 }
 
-function micEngineProfile(options) {
-  const offlinePath = offlineStage === "mictest" || offlineStage === "record";
-  const recordPath = offlinePath || Boolean(options && options.record) || activeBroadcastRecordingEnabled;
-  if (!recordPath) return "voice";
+function micEngineProfile() {
+  // Live broadcasting uses the chosen capture profile too. It used to fall back
+  // to the talker chain whenever nothing was being saved, so the stream the
+  // congregation hears (not just the file) ran browser echo cancellation and
+  // speech noise suppression, which swallow sustained instruments and blur a
+  // choir into one muddy voice.
   return recordingCaptureProfile;
 }
 
@@ -1504,7 +1513,8 @@ async function ensureMicEngine(options) {
   // Recording to a file (offline or a live broadcast) uses the chosen capture
   // profile: music capture keeps the full band and gentle dynamics so voices and
   // instruments stay separate, and a final peak limiter guards clipping.
-  // Streaming alone keeps the lower-latency talker defaults.
+  // The live listener stream uses the same profile, so the fix reaches the
+  // stream and not only the saved take.
   activeMicEngine = await createLiveAudioMicEngine({
     settings: audioSettings,
     deviceId: selectedMicrophoneId,
@@ -1603,8 +1613,9 @@ async function beginBroadcast(programId, recordBroadcast) {
   try {
     if (recordBroadcast) {
       // Broadcast recording uses the same 192 kbps as offline recordings so
-      // speaker/engine audio is not degraded in the saved take. The live
-      // listener stream itself is unchanged.
+      // speaker/engine audio is not degraded in the saved take. It captures the
+      // same processed stream the publisher sends, so the saved take and the
+      // live stream cannot drift apart.
       recorder = startLiveAudioRecording(mic.stream, undefined, {
         audioBitsPerSecond: 192000,
         onSegment: segment => uploadAdminLiveAudioSegment(programId, sessionId, segment)
@@ -1614,6 +1625,8 @@ async function beginBroadcast(programId, recordBroadcast) {
       programId,
       sessionId,
       stream: mic.stream,
+      // Music keeps stereo 128 kbps to the listeners; voice stays mono 64 kbps.
+      captureProfile: mic.captureProfile,
       onStatus: status => {
         activeSignalStatus = status;
         const node = document.querySelector("[data-audio-mic-status]");
@@ -2289,16 +2302,16 @@ if (typeof document !== "undefined" && document.addEventListener) {
     }
     if (input.matches("[data-capture-profile]")) {
       setRecordingCaptureProfile(input.value);
-      // The next mic check/recording must be built with the new profile, so drop
-      // any engine that is not recording right now.
+      // The next mic check, live stream and recording must be built with the new
+      // profile, so drop any engine that is not in use right now.
       if (activeMicEngine && !offlineRecorder && !activeBroadcaster) {
         try { await activeMicEngine.stop(); } catch (error) {}
         activeMicEngine = null;
       }
       offlineAutoDefaultsApplied = false;
       toast(recordingCaptureProfile === "music"
-        ? "Recording sound set to speaker and instruments. Full band, stereo, no browser speech cleanup."
-        : "Recording sound set to voice only. Browser cleanup on, mono.");
+        ? "Sound set to speaker and instruments: full band, stereo live stream, no browser speech cleanup."
+        : "Sound set to voice only: browser cleanup on, mono live stream.");
       rerender();
       return;
     }
