@@ -43,3 +43,95 @@
  .ea-content{padding:20px 14px 44px}
 }
 @media(max-width:420px){.ea-sidebar{width:min(290px,86vw)}.ea-identity{display:none}.ea-top-title strong{font-size:12px}.ea-content{padding-inline:11px}}
+
+
+/* Pastor and Elder records — complete responsive review layout */
+.ea-layout .pm-admin-head{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;margin:0 0 22px;padding:24px 26px;border:1px solid #e5eaf3;border-radius:20px;background:linear-gradient(120deg,#fff 0%,#f4f7ff 100%);box-shadow:0 10px 30px #17255408}
+.ea-layout .pm-admin-head .pm-kicker{display:inline-block;color:#3158c9;font-size:10px;font-weight:850;letter-spacing:.15em}
+.ea-layout .pm-admin-head h1{margin:8px 0 7px;color:#172554;font-size:clamp(23px,3vw,30px);line-height:1.2;letter-spacing:-.035em}
+.ea-layout .pm-admin-sub{max-width:720px;margin:0;color:#687791;font-size:13px;line-height:1.65}
+.ea-layout .pm-admin-tools{display:flex;gap:9px;flex:0 0 auto}
+.ea-layout .pm-admin-tools button{min-height:44px;padding:0 17px;border:1px solid #dce5fb;border-radius:11px;background:#3158c9;color:#fff;font-weight:800;cursor:pointer;box-shadow:0 7px 16px #3158c922}
+.ea-layout .pm-toolbar{display:grid;grid-template-columns:1.3fr .8fr .9fr 1.1fr;gap:13px;align-items:end}
+.ea-layout .pm-toolbar .pm-field{display:grid;gap:7px;min-width:0;color:#52627d;font-size:12px;font-weight:750}
+.ea-layout .pm-toolbar .pm-field input,.ea-layout .pm-toolbar .pm-field select{width:100%;min-height:46px;border:1px solid #dce4f0;border-radius:11px;background:#fff;padding:0 12px;color:#253654;font:500 14px Inter,system-ui,sans-serif;outline:none}
+.ea-layout .pm-toolbar .pm-field input:focus,.ea-layout .pm-toolbar .pm-field select:focus{border-color:#5275df;box-shadow:0 0 0 3px #5275df1c}
+.ea-layout #admin-count{margin:13px 0 0;color:#75839b;font-size:12px}
+.ea-layout .pm-admin-list{display:grid;grid-template-columns:1fr;gap:13px}
+.ea-layout .pm-admin-row{overflow:hidden;border:1px solid #e3e9f3;border-radius:17px;background:#fff;box-shadow:0 5px 18px #17255408;transition:border-color .16s,box-shadow .16s}
+.ea-layout .pm-admin-row:hover,.ea-layout .pm-admin-row.open{border-color:#cbd8f7;box-shadow:0 10px 26px #17255410}
+.ea-layout .pm-admin-row-head{display:flex;align-items:center;gap:14px;padding:17px 19px;min-width:0}
+.ea-layout .pm-avatar.sm{width:52px;height:52px;flex:0 0 52px;border-radius:15px;background:#eaf0ff;color:#3158c9;font-size:15px}
+.ea-layout .pm-admin-row-id{display:grid;gap:4px;min-width:0;flex:1}
+.ea-layout .pm-admin-row-id>strong{color:#172554;font-size:14px;line-height:1.35}
+.ea-layout .pm-admin-row-id>span{color:#65738d;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.ea-layout .pm-admin-row-id .pm-admin-row-meta{color:#8a96aa;font-size:10px}
+.ea-layout .pm-pill{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:27px;padding:4px 10px;border-radius:30px;background:#fff5dc;color:#94630c;font-size:10px;font-weight:850;letter-spacing:.02em}
+.ea-layout .pm-pill.published{background:#e7f7ed;color:#187344}
+.ea-layout .pm-pill.rejected{background:#fff0f0;color:#a53b46}
+.ea-layout .pm-pill.pending{background:#fff5dc;color:#94630c}
+.ea-layout .pm-admin-toggle{min-height:39px;padding:0 14px;border:1px solid #dce5fb;border-radius:10px;background:#f3f6ff;color:#3158c9;font-size:12px;font-weight:800;cursor:pointer}
+.ea-layout .pm-admin-row-body{border-top:1px solid #edf1f7;background:#fbfcff;padding:20px}
+.ea-layout .pm-admin-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:17px}
+.ea-layout .pm-detail-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0}
+.ea-layout .pm-detail-list>div{min-width:0;padding:11px 12px;border:1px solid #e9eef6;border-radius:11px;background:#fff}
+.ea-layout .pm-detail-list dt{margin:0 0 5px;color:#8490a5;font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.07em}
+.ea-layout .pm-detail-list dd{margin:0;color:#273653;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.ea-layout .pm-detail-extra{min-width:0;padding:14px;border:1px solid #e8edf5;border-radius:13px;background:#fff}
+.ea-layout .pm-detail-extra h4{margin:0 0 10px;color:#263b68;font-size:12px;font-weight:850}
+.ea-layout .pm-detail-extra .pm-prose{margin:0;color:#596982;font-size:13px;line-height:1.7;white-space:pre-wrap}
+.ea-layout .pm-schedule{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.ea-layout .pm-schedule-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border-radius:9px;background:#f5f7fc;color:#40516f;font-size:12px}
+.ea-layout .pm-schedule-row>div{display:grid;gap:3px}.ea-layout .pm-schedule-row strong{color:#24365b}.ea-layout .pm-schedule-row span{color:#8390a6;font-size:11px}
+.ea-layout .pm-schedule-row em{font-style:normal;color:#3158c9;font-weight:800;white-space:nowrap}
+.ea-layout .pm-admin-actions{display:flex;align-content:flex-start;align-items:center;flex-wrap:wrap;gap:9px;padding:14px;border:1px solid #e8edf5;border-radius:13px;background:#fff}
+.ea-layout .pm-admin-actions .pm-primary,.ea-layout .pm-admin-actions .pm-secondary,.ea-layout .pm-admin-actions .pm-danger{width:auto;min-height:42px;padding:9px 13px;border-radius:10px;font-size:11px;box-shadow:none}
+.ea-layout .pm-admin-actions .pm-primary{background:#3158c9;color:#fff}
+.ea-layout .pm-admin-actions .pm-secondary{border:1px solid #dce5f3;background:#f7f9fd;color:#405579}
+.ea-layout .pm-admin-actions .pm-danger{border:1px solid #f2d6d9;background:#fff5f5;color:#a43b47}
+.ea-layout .pm-admin-actions .pm-upload-note{flex:1 0 100%;margin:2px 0 0;color:#8290a6;font-size:11px}
+.ea-layout .pm-gallery{display:flex;flex-wrap:wrap;gap:9px}
+.ea-layout .pm-gallery-item{width:105px;height:105px;padding:0;overflow:hidden;border:1px solid #e0e7f2;border-radius:11px;background:#f3f6fb;cursor:zoom-in}
+.ea-layout .pm-gallery-item img{width:100%;height:100%;object-fit:cover}
+.ea-layout #admin-empty{margin-top:12px;padding:35px 20px;border:1px dashed #d6dfef;border-radius:15px;background:#fff;color:#78869d;text-align:center;font-size:13px}
+.ea-layout #admin-flash{margin:0 0 15px;padding:12px 14px;border-radius:11px;font-size:12px;line-height:1.5}
+.ea-layout .pm-stats{gap:12px;margin-bottom:18px}
+.ea-layout .pm-stat{border:1px solid #e5eaf3;border-radius:14px;background:#fff;box-shadow:0 5px 16px #17255407}
+.ea-layout .pm-stat small{color:#78869e;font-size:10px;letter-spacing:.08em}
+.ea-layout .pm-stat strong{color:#1c3262;font-size:25px}
+.ea-layout .er-card{box-shadow:0 7px 22px #17255408}
+.ea-layout .er-card-head{align-items:center}
+.ea-layout .er-card .pp-status{flex:0 0 auto}
+.ea-layout .er-actions textarea{min-height:90px;padding:12px;border:1px solid #dce4f0;border-radius:11px;background:#fff;color:#243653}
+.ea-layout .er-buttons button{min-height:43px;padding:10px 15px;border-radius:10px;font-size:12px}
+.ea-layout .er-approve{background:#e8f7ee;color:#176d40}
+.ea-layout .er-revise{background:#fff5df;color:#8c5d0c}
+.ea-layout .er-reject{background:#fff0f0;color:#a13b46}
+@media(max-width:900px){
+ .ea-layout .pm-admin-head{align-items:flex-start;padding:19px;flex-direction:column}
+ .ea-layout .pm-admin-tools{width:100%}.ea-layout .pm-admin-tools button{width:100%}
+ .ea-layout .pm-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ea-layout .pm-admin-row-head{flex-wrap:wrap;padding:14px}
+ .ea-layout .pm-admin-row-id{flex:1 1 calc(100% - 70px)}
+ .ea-layout .pm-pill{margin-left:66px}
+ .ea-layout .pm-admin-toggle{margin-left:auto}
+ .ea-layout .pm-admin-detail{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+ .ea-layout .pm-admin-head{padding:17px 15px;border-radius:15px}
+ .ea-layout .pm-admin-head h1{font-size:23px}
+ .ea-layout .pm-toolbar{grid-template-columns:1fr}
+ .ea-layout .pm-admin-row-head{gap:10px}
+ .ea-layout .pm-avatar.sm{width:45px;height:45px;flex-basis:45px}
+ .ea-layout .pm-admin-row-id{flex-basis:calc(100% - 58px)}
+ .ea-layout .pm-pill{margin-left:55px}
+ .ea-layout .pm-admin-toggle{min-height:42px;flex:1}
+ .ea-layout .pm-admin-row-body{padding:12px}
+ .ea-layout .pm-detail-list{grid-template-columns:1fr 1fr}
+ .ea-layout .pm-admin-actions{padding:11px}
+ .ea-layout .pm-admin-actions>*{flex:1 1 100%;width:100%;text-align:center}
+ .ea-layout .pm-admin-actions .pm-upload-note{text-align:left}
+ .ea-layout .er-fields{grid-template-columns:1fr}
+ .ea-layout .er-buttons{grid-template-columns:1fr}
+}
+@media(max-width:380px){.ea-layout .pm-detail-list{grid-template-columns:1fr}}
