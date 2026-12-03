@@ -33,7 +33,8 @@ export default defineConfig({
         eldersLogin: path.resolve(root, "elders-login.html"),
         eldersAdmin: path.resolve(root, "elders-admin.html"),
         pastorLogin: path.resolve(root, "pastor-login.html"),
-        pastorDashboard: path.resolve(root, "pastor-dashboard.html")
+        pastorDashboard: path.resolve(root, "pastor-dashboard.html"),
+        eldersReviews: path.resolve(root, "elders-reviews.html")
       }
     }
   }
