@@ -1,4 +1,5 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../admin/config.js';
+import { getEldersAccessToken } from './elders-auth.js';
 
 export const base = String(SUPABASE_URL || '').replace(/\/+$/, '');
 export const key = String(SUPABASE_PUBLISHABLE_KEY || '');
@@ -9,7 +10,8 @@ export function isConfigured() {
 }
 
 function headers(extra) {
-  return Object.assign({ apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, extra || {});
+  const token = getEldersAccessToken();
+  return Object.assign({ apikey: key, Authorization: 'Bearer ' + (token || key), 'Content-Type': 'application/json' }, extra || {});
 }
 
 export async function rpc(fn, body, timeout = 20000) {
