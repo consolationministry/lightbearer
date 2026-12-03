@@ -259,6 +259,8 @@ requireEldersAdmin().then((admin) => {
   if (!admin) return;
   const identity = document.querySelector('#elders-admin-identity');
   if (identity) identity.textContent = admin.email || 'Authorised administrator';
+  const manageLink = document.querySelector('#elders-manage-admins-link');
+  if (manageLink && (admin.role === 'super_admin' || admin.permissions?.manage_admins === true)) manageLink.hidden = false;
   locked.hidden = true;
   app.hidden = false;
   load(true);
