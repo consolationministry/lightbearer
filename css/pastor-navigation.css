@@ -1,0 +1,58 @@
+/* Pastor Portal navigation and usability refinement */
+.pp-sidebar{width:276px;padding:20px 16px 16px;background:#fff;border-right:1px solid #e5eaf3;box-shadow:10px 0 32px #17255408}
+.pp-sidebar .pp-brand{padding:0 8px 18px;margin-bottom:2px;gap:11px}
+.pp-sidebar .pp-brand img{width:42px;height:42px;border-radius:13px}
+.pp-sidebar .pp-brand b{font-size:12px;letter-spacing:.14em}
+.pp-sidebar .pp-brand small{font-size:11px;color:#8290a6}
+.pp-side-label{padding:17px 10px 8px;color:#8290a6;font-size:9px;letter-spacing:.15em}
+.pp-sidebar nav{display:grid;gap:4px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 2px 10px}
+.pp-nav-group{display:grid;gap:4px}
+.pp-nav-group-label{padding:13px 10px 5px;color:#9aa5b7;font-size:9px;font-weight:800;letter-spacing:.12em}
+.pp-sidebar nav button{width:100%;min-height:44px;padding:9px 11px;gap:11px;border:1px solid transparent;border-radius:11px;color:#5e6c85;font-size:12px;font-weight:650;line-height:1.3;transition:background .15s,color .15s,border-color .15s}
+.pp-sidebar nav button:hover{background:#f5f7fc;color:#2448b5}
+.pp-sidebar nav button.active{background:#eaf0ff;border-color:#dfe8ff;color:#2448b5}
+.pp-nav-icon{width:25px;height:25px;display:grid;place-items:center;flex:0 0 25px;border-radius:8px;background:#f1f4fa;color:#657493;font-size:13px;font-weight:700}
+.pp-sidebar nav button.active .pp-nav-icon{background:#dce6ff;color:#2448b5}
+.pp-nav-text{flex:1;text-align:left}
+.pp-nav-arrow{color:#9aa8c0;font-size:14px}
+.pp-sidebar-bottom{gap:6px;padding:13px 7px 0}
+.pp-sidebar-bottom a{display:flex;align-items:center;min-height:38px;padding:7px 6px;border-radius:9px;color:#52658a;font-weight:650}
+.pp-sidebar-bottom a:hover{background:#f5f7fc}
+.pp-sidebar-bottom button{min-height:40px;padding:8px 6px;border-radius:9px;font-size:12px}
+.pp-sidebar-bottom button:hover{background:#fff3f3}
+.pp-main-wrap{margin-left:276px}
+.pp-topbar{height:70px;padding:0 clamp(16px,3vw,34px);box-shadow:0 4px 18px #17255407}
+.pp-topbar strong{font-size:14px}
+.pp-menu{width:42px;height:42px;border-radius:11px;background:#edf2ff;display:none;place-items:center;flex:0 0 42px}
+.pp-main{max-width:1320px;padding:28px clamp(14px,2.7vw,34px) 48px}
+.pp-view{min-width:0}
+.pp-view h1{line-height:1.2}
+.pp-card,.pp-stat{box-shadow:0 5px 20px #17255408}
+.pp-list-item{align-items:center;line-height:1.5}
+.pp-list-item button{font:inherit}
+.pp-form label{line-height:1.45}
+.pp-form-actions .pp-btn,.pp-form-actions .pp-secondary{min-height:46px}
+.pp-overlay{backdrop-filter:blur(2px)}
+.pp-sidebar.open{box-shadow:18px 0 48px #111d3a2b}
+@media(max-width:900px){
+ .pp-sidebar{width:min(300px,88vw);transform:translateX(-105%);transition:transform .22s ease;z-index:40}
+ .pp-sidebar.open{transform:translateX(0)}
+ .pp-main-wrap{margin-left:0}
+ .pp-menu{display:grid}
+ .pp-topbar{height:66px;padding:0 14px;position:sticky;top:0;z-index:25}
+ .pp-main{padding:20px 14px 40px}
+ .pp-overlay.show{display:block;position:fixed;inset:0;background:#111c3b70;z-index:35}
+}
+@media(max-width:420px){
+ .pp-sidebar{width:min(290px,88vw);padding:16px 13px}
+ .pp-topbar{gap:10px}
+ .pp-topbar small{font-size:8px;letter-spacing:.07em}
+ .pp-topbar strong{font-size:12px}
+ .pp-notify{width:40px;height:40px;flex:0 0 40px}
+ .pp-main{padding:16px 11px 34px}
+ .pp-welcome{gap:10px;padding:17px}
+ .pp-welcome h2{font-size:19px}
+ .pp-avatar{width:48px;height:48px;flex:0 0 48px}
+ .pp-stat,.pp-card{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){.pp-sidebar,.pp-sidebar nav button{transition:none}}
