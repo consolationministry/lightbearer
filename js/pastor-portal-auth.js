@@ -16,3 +16,29 @@ export async function pastorDashboard(){return rpc('pastor_portal_dashboard',{})
 export async function pastorRpc(name,args){return rpc(name,args)}
 export async function pastorSignOut(){const s=sessionRead();try{if(s?.access_token)await fetch(BASE+'/auth/v1/logout',{method:'POST',headers:headers(s.access_token)})}finally{sessionClear();location.replace('./pastor-login.html')}}
 export function pastorEmail(){return sessionRead()?.user?.email||''}
+
+export async function pastorUploadFile(file, submissionId, category) {
+  const session=sessionRead();
+  if(!session?.access_token) throw new Error('Your session has expired. Sign in again.');
+  if(!file||!submissionId) throw new Error('Choose a file to upload.');
+  const allowed = category==='gallery'
+    ? ['image/jpeg','image/png','image/webp']
+    : ['application/pdf','image/jpeg','image/png','image/webp','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/plain'];
+  if(!allowed.includes(file.type)) throw new Error('This file type is not supported for this upload.');
+  if(file.size>15*1024*1024) throw new Error('Each upload must be 15 MB or smaller.');
+  const safe=String(file.name||'file').normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||'file';
+  const path=[session.user?.id||'',submissionId,category,crypto.randomUUID()+'-'+safe].join('/');
+  const response=await fetch(BASE+'/storage/v1/object/pastor-portal-private/'+path.split('/').map(encodeURIComponent).join('/'),{
+    method:'POST',headers:{...headers(session.access_token),'x-upsert':'false','cache-control':'3600'},body:file
+  });
+  return parse(response).then(()=>path);
+}
+export async function pastorSignedFileUrl(path,expiresIn=3600) {
+  const session=sessionRead();
+  if(!session?.access_token) throw new Error('Your session has expired.');
+  const response=await fetch(BASE+'/storage/v1/object/sign/pastor-portal-private/'+String(path).split('/').map(encodeURIComponent).join('/'),{
+    method:'POST',headers:headers(session.access_token),body:JSON.stringify({expiresIn})
+  });
+  const data=await parse(response);
+  return BASE+(data.signedURL||data.signedUrl||'');
+}
