@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#4c1594">
+  <title>Pastors &amp; Elders Registration · Lightbearer</title>
+  <meta name="description" content="Register a pastor or elder of C&S Bible Church and appear in the Connect With Our Pastors directory.">
+  <link rel="icon" href="./assets/lightbearer-icon-512.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="./css/pastors.css">
+</head>
+<body class="pm-page">
+  <header class="pm-header">
+    <a class="pm-brand" href="./index.html">
+      <img src="./assets/lightbearer-icon-512.png" alt="">
+      <span><strong>C&amp;S Bible Church</strong><small>Lightbearer</small></span>
+    </a>
+    <a class="pm-header-link ghost" href="./pastors.html">Our pastors</a>
+  </header>
+
+  <div class="pm-hero">
+    <span class="pm-kicker">Ministers registration</span>
+    <h1>Pastors &amp; Elders</h1>
+    <p>Register yourself or a minister of the church. Every submission is reviewed by the church office before it appears in the public pastors directory.</p>
+  </div>
+
+  <nav class="pm-progress" aria-label="Form sections">
+    <span data-step="1">1 · Role</span>
+    <span data-step="2">2 · Personal</span>
+    <span data-step="3">3 · Photographs</span>
+    <span data-step="4">4 · Church</span>
+    <span data-step="5" data-elder="hide">5 · Ministry</span>
+    <span data-step="6">6 · Review</span>
+  </nav>
+
+  <main class="pm-shell pm-lift">
+    <form id="pastor-form" novalidate autocomplete="on">
+      <section class="pm-card" id="section-role" data-section="1">
+        <div class="pm-card-head">
+          <span class="pm-step">1</span>
+          <div><h2>You are registering</h2><p>Choose the office this minister holds.</p></div>
+        </div>
+        <div class="pm-choice" role="radiogroup" aria-label="Office">
+          <label>
+            <input type="radio" name="position" value="pastor" checked>
+            <b>Pastor</b>
+            <em>Ministers with a pastorate and weekly programmes</em>
+          </label>
+          <label>
+            <input type="radio" name="position" value="elder">
+            <b>Elder</b>
+            <em>Church elders serving in a department</em>
+          </label>
+        </div>
+      </section>
+
+      <section class="pm-card" id="section-personal" data-section="2">
+        <div class="pm-card-head">
+          <span class="pm-step">2</span>
+          <div><h2>Personal &amp; contact</h2><p>These details are used by the church office to reach the minister.</p></div>
+        </div>
+        <div class="pm-grid two">
+          <label class="pm-field"><span>First name <i class="req">*</i></span><input name="first_name" type="text" autocomplete="given-name" maxlength="60" placeholder="e.g. Emmanuel" required></label>
+          <label class="pm-field"><span>Middle name</span><input name="middle_name" type="text" autocomplete="additional-name" maxlength="60" placeholder="Optional"></label>
+          <label class="pm-field"><span>Surname <i class="req">*</i></span><input name="surname" type="text" autocomplete="family-name" maxlength="60" placeholder="e.g. Adebayo" required></label>
+          <label class="pm-field"><span>Phone number <i class="req">*</i></span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="0803 000 0000" required><small>Used by the church office. Not shown publicly unless you choose to.</small></label>
+          <label class="pm-field"><span>WhatsApp number <i class="req">*</i></span><input name="whatsapp" type="tel" inputmode="tel" maxlength="20" placeholder="0803 000 0000" required></label>
+          <label class="pm-field"><span>Email address <i class="req">*</i></span><input name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="name@email.com" required></label>
+        </div>
+        <div class="pm-status" id="contact-status" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="pm-card" id="section-photos" data-section="3">
+        <div class="pm-card-head">
+          <span class="pm-step">3</span>
+          <div><h2>Photographs</h2><p>Add between 1 and 5 clear photographs. The first one becomes the profile photograph.</p></div>
+        </div>
+        <div class="pm-photos" id="photo-grid"></div>
+        <p class="pm-upload-note">JPEG, PNG or WebP. Photographs are resized before upload. Use front-facing, well-lit pictures in modest dress.</p>
+        <div class="pm-status" id="photo-status" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="pm-card" id="section-church" data-section="4">
+        <div class="pm-card-head">
+          <span class="pm-step">4</span>
+          <div><h2>Church &amp; location</h2><p>Where the minister serves.</p></div>
+        </div>
+        <div class="pm-grid two">
+          <label class="pm-field"><span>Church name <i class="req">*</i></span><input name="church_name" type="text" maxlength="120" placeholder="e.g. C&S Bible Church, Ibadan" required></label>
+          <label class="pm-field"><span>State <i class="req">*</i></span>
+            <input name="state" type="text" list="state-options" placeholder="Start typing…" maxlength="40" required autocomplete="address-level1">
+            <datalist id="state-options"></datalist>
+          </label>
+          <label class="pm-field"><span>Local Government Area <i class="req">*</i></span>
+            <input name="lga" type="text" list="lga-options" placeholder="Choose a state first" maxlength="60" required autocomplete="address-level2" disabled>
+            <datalist id="lga-options"></datalist>
+            <small id="lga-hint">Local Government Areas load after you choose a state.</small>
+          </label>
+          <label class="pm-field"><span>Town / community</span><input name="town" type="text" maxlength="80" placeholder="e.g. Ojoo" autocomplete="address-level3"></label>
+        </div>
+        <div class="pm-grid" style="margin-top:.85rem">
+          <label class="pm-field"><span>Church address <i class="req">*</i></span>
+            <textarea name="church_address" rows="3" maxlength="300" placeholder="Street, area and landmark of the church" required></textarea>
+            <small>Type the address yourself. Suggestions appear only when the church office has enabled maps lookup.</small>
+          </label>
+        </div>
+        <div class="pm-grid two" style="margin-top:.85rem">
+          <div class="pm-field"><span>Church photograph</span><div id="church-photo-wrap"></div></div>
+          <div class="pm-field"><span>Optional</span><p class="pm-upload-note" style="margin:0">A picture of the church building or auditorium. Shown on the public profile when supplied.</p></div>
+        </div>
+      </section>
+
+      <section class="pm-card" id="section-ministry" data-section="5">
+        <div class="pm-card-head">
+          <span class="pm-step">5</span>
+          <div><h2 id="ministry-title">About the minister</h2><p id="ministry-help">A short profile the church can publish.</p></div>
+        </div>
+        <label class="pm-field"><span>Biography <i class="req">*</i></span>
+          <textarea name="biography" rows="6" maxlength="1500" placeholder="Years in ministry, the churches served, the work the minister is known for…" required></textarea>
+          <small id="bio-count">0 / 1500</small>
+        </label>
+        <label class="pm-field" id="elder-department-field" style="margin-top:.85rem" hidden>
+          <span>Department <i class="req">*</i></span>
+          <select name="elder_department">
+            <option value="">Choose the department served</option>
+            <option>Church Administration</option>
+            <option>Prayer Band</option>
+            <option>Choir &amp; Music</option>
+            <option>Evangelism &amp; Outreach</option>
+            <option>Youth Ministry</option>
+            <option>Children Ministry</option>
+            <option>Ushering &amp; Protocol</option>
+            <option>Welfare</option>
+            <option>Finance &amp; Accounts</option>
+            <option>Building &amp; Works</option>
+            <option>Media &amp; Publicity</option>
+            <option>Sanitation</option>
+            <option>Other</option>
+          </select>
+        </label>
+        <div id="programme-block" style="margin-top:1rem">
+          <h3 style="font-size:.86rem;letter-spacing:.06em;text-transform:uppercase;color:var(--p-accent);margin-bottom:.5rem">Weekly programmes</h3>
+          <p class="pm-upload-note" style="margin:0 0 .6rem">Add every weekly service or programme the minister leads. Times use the 24-hour clock, for example 05:00 or 17:30.</p>
+          <div id="programme-list"></div>
+          <button type="button" class="pm-add-btn" id="add-programme">+ Add another programme</button>
+        </div>
+        <div class="pm-status" id="ministry-status" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="pm-card" id="section-review" data-section="6">
+        <div class="pm-card-head">
+          <span class="pm-step">6</span>
+          <div><h2>Review &amp; submit</h2><p>Check the details, then send to the church office.</p></div>
+        </div>
+        <div class="pm-review" id="review-body"></div>
+        <div class="pm-consent" style="margin-top:1rem">
+          <input type="checkbox" id="consent" name="consent" required>
+          <label for="consent">I confirm these details are correct and I give the church permission to publish this profile, including the photographs, in the Connect With Our Pastors directory.</label>
+        </div>
+        <div class="pm-status" id="submit-status" role="status" aria-live="polite"></div>
+        <div class="pm-submit-bar" style="margin-top:1rem">
+          <button class="pm-primary" type="submit" id="submit-button">Submit registration</button>
+        </div>
+      </section>
+
+      <p class="pm-footer">Submissions are reviewed before publication. <a href="./pastors-privacy.html">How we handle your details</a></p>
+    </form>
+  </main>
+  <script type="module" src="./js/pastor-form.js"></script>
+</body>
+</html>

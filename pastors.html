@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#4c1594">
+  <title>Connect With Our Pastors · Lightbearer</title>
+  <meta name="description" content="Meet the pastors and elders of C&S Bible Church. Reach them on WhatsApp, phone or email.">
+  <link rel="icon" href="./assets/lightbearer-icon-512.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="./css/pastors.css">
+</head>
+<body class="pm-page">
+  <header class="pm-header">
+    <a class="pm-brand" href="./index.html">
+      <img src="./assets/lightbearer-icon-512.png" alt="">
+      <span><strong>C&amp;S Bible Church</strong><small>Lightbearer</small></span>
+    </a>
+    <a class="pm-header-link" href="./pastor-registration.html">Register a minister</a>
+  </header>
+
+  <div class="pm-hero">
+    <span class="pm-kicker">Our ministers</span>
+    <h1>Connect With Our Pastors</h1>
+    <p>Pastors and elders of the church, with the programmes they lead. Reach any of them directly on WhatsApp, by phone or by email.</p>
+  </div>
+
+  <main class="pm-shell wide pm-lift">
+    <div class="pm-card" style="margin-bottom:1rem">
+      <div class="pm-toolbar">
+        <label class="pm-field"><span>Search</span><input id="dir-search" type="search" placeholder="Name, church or town" autocomplete="off"></label>
+        <label class="pm-field"><span>State</span><input id="dir-state" type="text" list="state-options" placeholder="All states" autocomplete="off"><datalist id="state-options"></datalist></label>
+        <label class="pm-field"><span>&nbsp;</span><button type="button" class="pm-secondary" id="dir-clear" style="min-height:46px">Clear filters</button></label>
+      </div>
+      <p class="pm-upload-note" id="dir-count" style="margin:0">Loading pastors…</p>
+    </div>
+
+    <div class="pm-directory" id="directory"></div>
+    <div class="pm-empty" id="dir-empty" hidden></div>
+  </main>
+
+  <p class="pm-footer">Profiles are published by the church office. <a href="./pastor-registration.html">Register a pastor or elder</a></p>
+  <script type="module" src="./js/pastors.js"></script>
+</body>
+</html>

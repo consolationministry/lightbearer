@@ -50,7 +50,7 @@ await cp(path.join(root, "admin"), path.join(dist, "admin"), { recursive: true }
 for (const [directory, filenames] of [
   ["admin/js", ["cms-settings.js", "social-videos-admin.js"]],
   ["js", ["hymnal-selection.js", "programme-interactions.js", "programme-feed-utils.js", "local-store.js", "cloudinary-live-audio.js", "live-audio-recording.js", "live-audio-realtime.js", "live-audio-webrtc.js", "library-data.js", "updates.js", "version.js", "native-updates.js", "admin-updates.js", "social-videos.js", "videos-page.js", "audio-library.js"]],
-  ["data", ["uploaded-hymns.js", "uploaded-yoruba-hymns.js"]]
+  ["data", ["uploaded-hymns.js", "uploaded-yoruba-hymns.js", "nigeria-locations.json"]]
 ]) {
   await mkdir(path.join(dist, directory), { recursive: true });
   await Promise.all(filenames.map(filename =>

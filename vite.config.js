@@ -24,7 +24,12 @@ export default defineConfig({
         adminForms: path.resolve(root, "admin/forms.html"),
         adminPrayerInbox: path.resolve(root, "admin/prayer-inbox.html"),
         adminIndex: path.resolve(root, "admin/index.html"),
-        adminPrayerDetail: path.resolve(root, "admin/prayer-detail.html")
+        adminPrayerDetail: path.resolve(root, "admin/prayer-detail.html"),
+        pastorRegistration: path.resolve(root, "pastor-registration.html"),
+        pastorRegistrationSuccess: path.resolve(root, "pastor-registration-success.html"),
+        pastors: path.resolve(root, "pastors.html"),
+        pastorProfile: path.resolve(root, "pastor.html"),
+        pastorSubmissions: path.resolve(root, "pastor-submissions.html")
       }
     }
   }

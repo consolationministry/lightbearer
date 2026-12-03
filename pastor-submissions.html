@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#3b0f70">
+  <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+  <meta name="referrer" content="no-referrer">
+  <title>Pastors submissions · Lightbearer</title>
+  <link rel="icon" href="./assets/lightbearer-icon-512.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="./css/pastors.css">
+</head>
+<body class="pm-page">
+  <header class="pm-header">
+    <a class="pm-brand" href="./index.html">
+      <img src="./assets/lightbearer-icon-512.png" alt="">
+      <span><strong>Pastors &amp; Elders</strong><small>Submissions</small></span>
+    </a>
+    <a class="pm-header-link ghost" href="./pastors.html">Public directory</a>
+  </header>
+
+  <main class="pm-shell" style="padding-top:1.2rem">
+    <section id="locked" hidden>
+      <div class="pm-card">
+        <div class="pm-locked">
+          <div class="pm-lock-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></svg>
+          </div>
+          <h1>This page needs its private link</h1>
+          <p>Submissions are kept behind a private link the church office shares. Open that exact link to review, publish or reject submissions. Nothing here is public, and there is no password to enter.</p>
+          <a class="pm-secondary" href="./pastors.html">Go to the public directory</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="app" hidden>
+      <div class="pm-admin-head">
+        <div>
+          <span class="pm-kicker">Church office</span>
+          <h1>Submissions</h1>
+          <p class="pm-admin-sub">Review what pastors and elders submitted, then publish the profiles that should appear in the public directory.</p>
+        </div>
+        <div class="pm-admin-tools">
+          <button type="button" class="pm-secondary" id="refresh">Refresh</button>
+        </div>
+      </div>
+
+      <div class="pm-stats" id="stats"></div>
+
+      <div class="pm-card" style="margin-bottom:1rem">
+        <div class="pm-toolbar">
+          <label class="pm-field"><span>Search</span><input id="admin-search" type="search" placeholder="Name" autocomplete="off"></label>
+          <label class="pm-field"><span>Position</span>
+            <select id="admin-position">
+              <option value="">Pastors and elders</option>
+              <option value="pastor">Pastors</option>
+              <option value="elder">Elders</option>
+            </select>
+          </label>
+          <label class="pm-field"><span>Status</span>
+            <select id="admin-status">
+              <option value="">Any status</option>
+              <option value="pending">Pending review</option>
+              <option value="published">Published</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </label>
+          <label class="pm-field"><span>Church</span><input id="admin-church" type="search" placeholder="Church name" autocomplete="off"></label>
+        </div>
+        <p class="pm-upload-note" id="admin-count" style="margin:0"></p>
+      </div>
+
+      <div class="pm-status show info" id="admin-flash" hidden></div>
+      <div class="pm-admin-list" id="admin-list"></div>
+      <div class="pm-empty" id="admin-empty" hidden></div>
+    </section>
+  </main>
+
+  <div class="pm-lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photograph">
+    <button type="button" aria-label="Close">&times;</button>
+    <img alt="">
+  </div>
+  <script type="module" src="./js/pastor-admin.js"></script>
+</body>
+</html>

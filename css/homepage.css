@@ -220,3 +220,16 @@
  #top>section.intro#about{margin:0;padding:28px 18px}
  #top>section.worship-quote-section{padding-inline:18px}
 }
+
+/* Pastors & elders call to action — additive, homepage only. */
+.pastor-cta { padding: clamp(3rem, 7vw, 5.5rem) 1.2rem; background: radial-gradient(120% 130% at 15% 0%, #5a1fa8 0%, #3b0f70 52%, #24084a 100%); color: #fff; }
+.pastor-cta-inner { max-width: 1080px; margin: 0 auto; display: grid; gap: 1.6rem; align-items: center; }
+@media (min-width: 900px) { .pastor-cta-inner { grid-template-columns: 1.25fr .75fr; gap: 3rem; } }
+.pastor-cta .eyebrow { color: #e9d9ff; }
+.pastor-cta h2 { font-family: "Playfair Display", Georgia, serif; font-size: clamp(1.9rem, 4.4vw, 3rem); line-height: 1.08; margin: .5rem 0 .9rem; color: #fff; }
+.pastor-cta p { color: rgba(255,255,255,.82); max-width: 46ch; line-height: 1.7; }
+.pastor-cta-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.5rem; }
+.pastor-cta-card { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 22px; padding: 1.4rem 1.5rem; backdrop-filter: blur(6px); }
+.pastor-cta-card b { display: block; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: #e9d9ff; margin-bottom: .8rem; }
+.pastor-cta-card ol { margin: 0; padding-left: 1.1rem; color: rgba(255,255,255,.86); line-height: 1.8; font-size: .95rem; }
+.pastor-cta-actions .button { text-decoration: none; }
