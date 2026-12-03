@@ -37,7 +37,9 @@ export default defineConfig({
         eldersReviews: path.resolve(root, "elders-reviews.html"),
         pastorPaymentCallback: path.resolve(root, "pastor-payment-callback.html"),
         pastorReceipt: path.resolve(root, "pastor-receipt.html"),
-        pastorPasswordReset: path.resolve(root, "pastor-password-reset.html")
+        pastorPasswordReset: path.resolve(root, "pastor-password-reset.html"),
+        eldersManageAdmins: path.resolve(root, "elders-manage-admins.html"),
+        eldersPasswordSetup: path.resolve(root, "elders-password-setup.html")
       }
     }
   }
