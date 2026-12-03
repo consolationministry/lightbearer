@@ -1150,8 +1150,10 @@ function aboutBody() {
 }
 
 function render() {
-  // The hymn page (view "home") is the only view with the dark hymnal shell.
+  // The hymn page (view "home") is the only view with the dark hymnal shell,
+  // and the hymn reader uses the same shell so the two pages read as one theme.
   document.body.classList.toggle("hymn-home-mode", state.view === "home");
+  document.body.classList.toggle("hymn-reader-mode", state.view === "reader");
   if ((state.view === "listen" || state.view === "audio-library") && state.selectedSeraphTrackSlug && !state.selectedLiveAudioProgramId) {
     const slug = state.selectedSeraphTrackSlug;
     const root = document.getElementById("audio-library-root");
