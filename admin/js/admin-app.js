@@ -831,7 +831,7 @@ async function renderCurrentView() {
   root.querySelectorAll(".nav-item[data-view]").forEach(function (button) { button.setAttribute("aria-current", button.dataset.view === state.activeView ? "page" : "false"); });
   if (state.activeView !== "live-audio") stopAdminAudioMicTest();
   if (state.activeView === "forms") { import("./forms-dashboard.js?v=55").then(module => module.renderFormsDashboard()); }
-  else if (state.activeView === "prayer-requests") { import("./prayer-admin.js?v=55").then(module => module.renderPrayerRequests()); }
+  else if (state.activeView === "prayer-requests") { import("./prayer-admin.js?v=56").then(module => module.renderPrayerRequests()); }
   else if (state.activeView === "dashboard") renderDashboard();
   else if (state.activeView === "hymns" || state.activeView === "drafts") renderHymnWorkspace();
   else if (state.activeView === "categories") renderCategoryWorkspace();

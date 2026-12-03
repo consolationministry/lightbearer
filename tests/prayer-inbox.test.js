@@ -23,12 +23,21 @@ test("detail keeps the complete request as plain text data", () => {
   assert.equal(detail.id, synthetic.id);
 });
 
-test("inbox links to a distinct dedicated detail page and fetches no body for list", async () => {
-  const source = await readFile(new URL("../admin/js/prayer-admin.js", import.meta.url), "utf8");
+test("standalone inbox keeps its lean list query and detail link", async () => {
+  const source = await readFile(new URL("../admin/js/prayer-inbox.js", import.meta.url), "utf8");
   assert.match(source, /prayer-detail\.html\?id=/);
   assert.match(source, /select=id,contact,created_at/);
   assert.doesNotMatch(source, /select=id,request,contact,created_at/);
-  assert.doesNotMatch(source, /prayer-request-preview|\.request\b/);
+});
+
+test("admin dashboard opens the request in a drawer and keeps the full page link", async () => {
+  const source = await readFile(new URL("../admin/js/prayer-admin.js", import.meta.url), "utf8");
+  assert.match(source, /prayer-detail\.html\?id=/);
+  assert.match(source, /pr-request-text/);
+  assert.match(source, /window\.confirm\("Delete this prayer request\? This cannot be undone\."\)/);
+  assert.match(source, /prayerRequestDeletePath\(detail\.id\)/);
+  assert.match(source, /method: "DELETE", prefer: "return=representation"/);
+  assert.doesNotMatch(source, /renderFormsDashboard/);
 });
 
 test("dedicated detail page loads full text and preserves confirmed delete flow", async () => {
