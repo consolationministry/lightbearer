@@ -9,8 +9,8 @@ export function isConfigured() {
   return /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(base) && /^sb_publishable_[A-Za-z0-9_-]+$/.test(key);
 }
 
-function headers(extra) {
-  const token = getEldersAccessToken();
+function headers(extra, useEldersSession = false) {
+  const token = useEldersSession ? getEldersAccessToken() : '';
   return Object.assign({ apikey: key, Authorization: 'Bearer ' + (token || key), 'Content-Type': 'application/json' }, extra || {});
 }
 
@@ -18,7 +18,7 @@ export async function rpc(fn, body, timeout = 20000) {
   if (!isConfigured()) throw new Error('The pastor directory is not connected yet. Please contact the church office.');
   const response = await fetch(base + '/rest/v1/rpc/' + fn, {
     method: 'POST',
-    headers: headers(),
+    headers: headers(null, String(fn || '').startsWith('pastor_admin_') || fn === 'pastor_require_key'),
     body: JSON.stringify(body || {}),
     signal: AbortSignal.timeout(timeout),
   });
