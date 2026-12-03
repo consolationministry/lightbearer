@@ -387,6 +387,7 @@ form.addEventListener('submit', async (event) => {
       phone: form.elements.phone.value.trim(),
       whatsapp: form.elements.whatsapp.value.trim(),
       email: form.elements.email.value.trim(),
+      consent: true,
       consent_public: true,
       biography: form.elements.biography.value.trim(),
       elder_department: isElder ? form.elements.elder_department.value : '',
