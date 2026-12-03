@@ -49,5 +49,6 @@ requireEldersAdmin().then(admin => {
   $('#ea-identity').textContent = admin.email || 'Authorised administrator';
   $('#ea-role').textContent = String(admin.role || 'administrator').replaceAll('_',' ');
   $('#ea-logout').addEventListener('click', logoutElders);
+  $('#ea-logout-side')?.addEventListener('click', logoutElders);
   initDrawer();
 }).catch(() => location.replace('./elders-login.html'));
