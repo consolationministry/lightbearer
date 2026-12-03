@@ -13,10 +13,9 @@ Deno.serve(async req=>{
  const raw=await req.text();
  const expected=await signature(raw,paystackKey);
  const received=req.headers.get("x-paystack-signature")||"";
- if(!received||received.length!==expected.length||!crypto.subtle.timingSafeEqual) {
-  // Compare HMAC values without accepting an absent signature.
-  if(received!==expected)return new Response("Invalid signature",{status:401});
- } else if(received!==expected)return new Response("Invalid signature",{status:401});
+ let mismatch=received.length===expected.length?0:1;
+ for(let i=0;i<Math.max(received.length,expected.length);i++) mismatch|=(received.charCodeAt(i)||0)^(expected.charCodeAt(i)||0);
+ if(!received||mismatch!==0)return new Response("Invalid signature",{status:401});
  let event:any;try{event=JSON.parse(raw)}catch{return new Response("Invalid payload",{status:400})}
  if(event.event!=="charge.success")return new Response("Ignored",{status:200});
  const reference=String(event.data?.reference||"");
