@@ -20,14 +20,21 @@
     <a class="pm-header-link ghost" href="./pastor-login.html">Pastor Portal sign in</a>
   </header>
 
-  <div class="pm-hero">
-    <span class="pm-kicker">Our ministers</span>
-    <h1>Connect With Our Pastors</h1>
-    <p>Pastors and elders of the church, with the programmes they lead. Reach any of them directly on WhatsApp, by phone or by email.</p>
-  </div>
+  <section class="pm-hero" aria-labelledby="pm-hero-title">
+    <div class="pm-hero-photo" aria-hidden="true"></div>
+    <div class="pm-hero-shade" aria-hidden="true"></div>
+    <div class="pm-hero-content">
+      <span class="pm-kicker">C&amp;S Bible Church · Lightbearer</span>
+      <h1 id="pm-hero-title">Meet Our Pastors</h1>
+      <p class="pm-hero-intro">Men of God, called and equipped to serve His people and advance His good work.</p>
+      <div class="pm-verse-rotator" aria-live="polite">
+        <p class="pm-verse-text" id="pm-verse-text">“Feed the flock of God which is among you…”</p>
+        <span class="pm-verse-reference" id="pm-verse-reference">1 Peter 5:2 (KJV)</span>
+      </div>
+    </div>
+  </section>
 
   <main class="pm-shell wide pm-lift">
-    <p class="pm-upload-note" id="dir-count" style="margin:0 0 1rem;text-align:center">Loading pastors…</p>
     <div class="pm-directory" id="directory"></div>
     <div class="pm-empty" id="dir-empty" hidden></div>
   </main>
