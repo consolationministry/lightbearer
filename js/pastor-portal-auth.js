@@ -1,0 +1,18 @@
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../admin/config.js';
+const BASE = String(SUPABASE_URL || '').replace(/\/+$/, '');
+const STORE = 'lightbearer-pastor-session-v1';
+function sessionRead(){try{return JSON.parse(localStorage.getItem(STORE)||'null')}catch{return null}}
+function sessionSave(v){localStorage.setItem(STORE,JSON.stringify(v))}
+function sessionClear(){localStorage.removeItem(STORE)}
+function headers(token){return {apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+(token||SUPABASE_PUBLISHABLE_KEY),'Content-Type':'application/json'}}
+async function parse(res){const raw=await res.text();let data=null;try{data=raw?JSON.parse(raw):null}catch{}if(!res.ok)throw new Error((data&&(data.msg||data.message||data.error_description||data.error))||'The request could not be completed.');return data}
+async function rpc(name,args={},token=sessionRead()?.access_token){const res=await fetch(BASE+'/rest/v1/rpc/'+name,{method:'POST',headers:headers(token),body:JSON.stringify(args)});return parse(res)}
+async function refresh(s){if(!s?.refresh_token)return null;const r=await fetch(BASE+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:headers(),body:JSON.stringify({refresh_token:s.refresh_token})});if(!r.ok)return null;const next=await parse(r);sessionSave(next);return next}
+export async function pastorSignUp(email,password){const r=await fetch(BASE+'/auth/v1/signup',{method:'POST',headers:headers(),body:JSON.stringify({email:String(email).trim().toLowerCase(),password})});const data=await parse(r);if(data?.access_token)sessionSave(data);return data}
+export async function pastorSignIn(email,password){const r=await fetch(BASE+'/auth/v1/token?grant_type=password',{method:'POST',headers:headers(),body:JSON.stringify({email:String(email).trim().toLowerCase(),password})});const data=await parse(r);sessionSave(data);return data}
+export async function pastorSession(){let s=sessionRead();if(!s)return null;if(!s.access_token||!s.expires_at||s.expires_at*1000<Date.now()+30000)s=await refresh(s);if(!s?.access_token){sessionClear();return null}try{const r=await fetch(BASE+'/auth/v1/user',{headers:headers(s.access_token)});return await parse(r)}catch{sessionClear();return null}}
+export async function pastorClaim(){return rpc('pastor_claim_account',{})}
+export async function pastorDashboard(){return rpc('pastor_portal_dashboard',{})}
+export async function pastorRpc(name,args){return rpc(name,args)}
+export async function pastorSignOut(){const s=sessionRead();try{if(s?.access_token)await fetch(BASE+'/auth/v1/logout',{method:'POST',headers:headers(s.access_token)})}finally{sessionClear();location.replace('./pastor-login.html')}}
+export function pastorEmail(){return sessionRead()?.user?.email||''}
