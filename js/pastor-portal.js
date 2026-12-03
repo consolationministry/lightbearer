@@ -1,4 +1,4 @@
-import { pastorSession, pastorDashboard, pastorRpc, pastorSignOut, pastorEmail, pastorClaim, pastorUploadFile, pastorSignedFileUrl, pastorAccessToken, pastorChangePassword } from './pastor-portal-auth.js';
+import { pastorSession, pastorDashboard, pastorRpc, pastorSignOut, pastorEmail, pastorClaim, pastorUploadFile, pastorSignedFileUrl, pastorAccessToken } from './pastor-portal-auth.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../admin/config.js';
 import { attachNigeriaLocationSuggestions } from './nigeria-locations.js';
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
