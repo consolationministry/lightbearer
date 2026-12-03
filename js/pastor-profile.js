@@ -6,6 +6,12 @@ const status = document.querySelector('#profile-status');
 const lightbox = document.querySelector('#lightbox');
 const lightboxImage = lightbox.querySelector('img');
 
+const DAY_ORDER = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
+function dayOrder(value) {
+  const day = String(value || '').trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(DAY_ORDER, day) ? DAY_ORDER[day] : 7;
+}
+
 const ICONS = {
   wa: '<svg viewBox="0 0 24 24"><path d="M21 11.8a8.5 8.5 0 0 1-12.6 7.4L3 21l1.9-5.2A8.5 8.5 0 1 1 21 11.8Z"/><path d="M8.8 8.2c.3-.6.9-.6 1.2-.2l.9 1.6c.2.3.1.6-.1.9l-.5.6c.6 1.2 1.5 2 2.7 2.5l.6-.5c.3-.2.6-.3.9-.1l1.6.9c.4.3.4 1-.2 1.3-.8.5-1.9.6-3-.1-1.6-.9-2.9-2.2-3.7-3.8-.6-1.1-.5-2.2-.4-3.1Z"/></svg>',
   call: '<svg viewBox="0 0 24 24"><path d="M6.5 3.5h3l1.5 4-2 1.3a11 11 0 0 0 6.2 6.2l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2Z"/></svg>',
@@ -13,7 +19,7 @@ const ICONS = {
 };
 
 function closeLightbox() {
-  lightbox.classList.remove('open');
+  lightbox.classList.remove('show');
   lightboxImage.removeAttribute('src');
 }
 
@@ -22,7 +28,7 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape') cl
 
 function openLightbox(src) {
   lightboxImage.src = src;
-  lightbox.classList.add('open');
+  lightbox.classList.add('show');
 }
 
 function render(row) {
@@ -35,7 +41,7 @@ function render(row) {
   const tel = telLink(row.phone || row.whatsapp);
   const mail = mailLink(row.email);
 
-  const programmes = (row.programmes || []).slice().sort((a, b) =>
+  const programmes = (Array.isArray(row.programmes) ? row.programmes : []).slice().sort((a, b) =>
     dayOrder(a.day_of_week) - dayOrder(b.day_of_week) || String(a.start_time).localeCompare(String(b.start_time)));
   const programmeBlocks = programmes.map((p) =>
     '<li class="pm-schedule-row"><div><strong>' + escapeHtml([p.service_name, p.service_title].filter(Boolean).join(' · ') || 'Programme') +
@@ -65,7 +71,7 @@ function render(row) {
 
     (row.biography ? '<section class="pm-card pm-profile-section"><h2>Biography</h2><p class="pm-prose">' + escapeHtml(row.biography) + '</p></section>' : '') +
 
-    (programmeBlocks ? '<section class="pm-card pm-profile-section"><h2>Weekly programmes</h2><ul class="pm-schedule">' + programmeBlocks + '</ul></section>' : '') +
+    (programmes.length ? '<section class="pm-card pm-profile-section"><h2>Weekly programmes</h2><ul class="pm-schedule">' + programmeBlocks + '</ul></section>' : '') +
 
     (gallery.length > 1 ? '<section class="pm-card pm-profile-section"><h2>Photographs</h2><div class="pm-gallery">' +
       gallery.map((src, index) => '<button type="button" class="pm-gallery-item" data-src="' + escapeHtml(src) + '" aria-label="Photograph ' + (index + 1) + '"><img alt="" loading="lazy" src="' + escapeHtml(src) + '"></button>').join('') +
@@ -121,6 +127,7 @@ async function load() {
     render(row);
   } catch (error) {
     status.textContent = error.message || 'This profile could not be loaded.';
+    status.className = 'pm-empty show';
   }
 }
 
