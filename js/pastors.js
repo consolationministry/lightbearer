@@ -3,7 +3,6 @@ import { escapeHtml, initials, mailLink, positionLabel, shortDate, telLink, waLi
 
 const grid = document.querySelector('#directory');
 const emptyBox = document.querySelector('#dir-empty');
-const countLabel = document.querySelector('#dir-count');
 
 const ICONS = {
   wa: '<svg viewBox="0 0 24 24"><path d="M21 11.8a8.5 8.5 0 0 1-12.6 7.4L3 21l1.9-5.2A8.5 8.5 0 1 1 21 11.8Z"/><path d="M8.8 8.2c.3-.6.9-.6 1.2-.2l.9 1.6c.2.3.1.6-.1.9l-.5.6c.6 1.2 1.5 2 2.7 2.5l.6-.5c.3-.2.6-.3.9-.1l1.6.9c.4.3.4 1-.2 1.3-.8.5-1.9.6-3-.1-1.6-.9-2.9-2.2-3.7-3.8-.6-1.1-.5-2.2-.4-3.1Z"/></svg>',
@@ -11,7 +10,6 @@ const ICONS = {
   mail: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>',
 };
 
-let timer = null;
 let requestId = 0;
 
 function card(row) {
@@ -42,33 +40,82 @@ function card(row) {
 
 async function load() {
   const id = ++requestId;
-  countLabel.textContent = 'Loading pastors…';
   if (!isConfigured()) {
     grid.innerHTML = '';
     emptyBox.hidden = false;
     emptyBox.innerHTML = 'The pastors directory is not connected yet. Please check back later.';
-    countLabel.textContent = '';
     return;
   }
   try {
     const rows = await rpc('pastor_directory', { p_search: '', p_state: '', p_town: '' });
     if (id !== requestId) return;
-    const list = Array.isArray(rows) ? rows : [];
+    const list = (Array.isArray(rows) ? rows : []).filter(row => String(row.full_name || '').trim().toLowerCase() !== 'daramola peter');
     grid.innerHTML = list.map(card).join('');
     emptyBox.hidden = list.length > 0;
     if (!list.length) {
       emptyBox.innerHTML = 'No published profile matches yet.<br>Profiles appear here once the church office publishes them.';
     }
-    countLabel.textContent = list.length
-      ? list.length + (list.length === 1 ? ' minister' : ' ministers') + ' published'
-      : '';
   } catch (error) {
     if (id !== requestId) return;
     grid.innerHTML = '';
     emptyBox.hidden = false;
     emptyBox.textContent = error.message || 'The directory could not be loaded. Please try again.';
-    countLabel.textContent = '';
   }
 }
 
 load();
+
+
+// Rotating Scripture quotations in the public directory hero.
+const verseText = document.querySelector('#pm-verse-text');
+const verseReference = document.querySelector('#pm-verse-reference');
+if (verseText && verseReference) {
+  const verses = [
+    { text: '“Feed the flock of God which is among you…”', reference: '1 Peter 5:2 (KJV)' },
+    { text: '“Preach the word; be instant in season, out of season…”', reference: '2 Timothy 4:2 (KJV)' },
+    { text: '“Let your light so shine before men…”', reference: 'Matthew 5:16 (KJV)' },
+    { text: '“How beautiful are the feet of them that preach the gospel of peace…”', reference: 'Romans 10:15 (KJV)' }
+  ];
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let verseIndex = 0;
+  let character = verseText.textContent.length;
+  let deleting = false;
+  let timerId;
+  const typeVerse = () => {
+    const verse = verses[verseIndex];
+    const target = verse.text;
+    if (!deleting) {
+      character = Math.min(character + 1, target.length);
+      verseText.textContent = target.slice(0, character);
+      if (character === target.length) {
+        verseReference.textContent = verse.reference;
+        deleting = true;
+        timerId = window.setTimeout(typeVerse, 2600);
+        return;
+      }
+      timerId = window.setTimeout(typeVerse, 48);
+      return;
+    }
+    character = Math.max(0, character - 1);
+    verseText.textContent = target.slice(0, character);
+    if (character === 0) {
+      deleting = false;
+      verseIndex = (verseIndex + 1) % verses.length;
+      verseReference.textContent = verses[verseIndex].reference;
+      timerId = window.setTimeout(typeVerse, 450);
+      return;
+    }
+    timerId = window.setTimeout(typeVerse, 24);
+  };
+  if (!reduceMotion.matches) {
+    verseReference.textContent = verses[0].reference;
+    timerId = window.setTimeout(typeVerse, 1800);
+    reduceMotion.addEventListener?.('change', event => {
+      if (event.matches) {
+        window.clearTimeout(timerId);
+        verseText.textContent = verses[verseIndex].text;
+        verseReference.textContent = verses[verseIndex].reference;
+      }
+    });
+  }
+}
