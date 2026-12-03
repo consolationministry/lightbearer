@@ -4,7 +4,8 @@
 --
 -- Apply in the Supabase SQL Editor. After applying, copy the private admin link
 -- key once with:  select share_key from public.pastor_admin_links;
--- The admin page URL is /pastors-submissions.html?key=THAT_KEY
+-- The admin page URL is /pastors-submissions.html?k=THAT_KEY (it moves the key
+-- into the # fragment so it never travels in a Referer header; ?key= also works).
 -- Never commit the key to the repository.
 
 create extension if not exists pgcrypto;

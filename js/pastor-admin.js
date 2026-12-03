@@ -23,12 +23,13 @@ const state = { key: '', rows: [], stats: null, open: new Set(), detail: new Map
 /* -------------------------------------------------------------------- key */
 function readKey() {
   const hash = location.hash.replace(/^#/, '');
-  const fromHash = new URLSearchParams(hash).get('k') || '';
+  const fromHash = new URLSearchParams(hash).get('k') || new URLSearchParams(hash).get('key') || '';
   if (fromHash) return fromHash.trim();
   const params = new URLSearchParams(location.search);
-  const fromQuery = (params.get('k') || '').trim();
+  const fromQuery = (params.get('k') || params.get('key') || '').trim();
   if (fromQuery) {
     params.delete('k');
+    params.delete('key');
     const rest = params.toString();
     history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + '#k=' + fromQuery);
     return fromQuery;
