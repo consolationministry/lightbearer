@@ -262,9 +262,9 @@ test("draft, prerelease and unparseable tags are ignored", () => {
 });
 
 test("a build below the minimum supported version is told to install manually and makes no network call", async () => {
-  const parts = versionModule.APP_VERSION.split(".").map(Number);
-  parts[2] -= 1;
-  const oldVersion = parts.join(".");
+  // Fixed below the minimum on purpose: deriving it from APP_VERSION breaks
+  // once the release workflow bumps the app, because the minimum lags a patch.
+  const oldVersion = "1.16.0";
   const { api, calls } = makeHarness({ installedVersion: oldVersion });
 
   await api.checkAdminUpdate({ manual: true });
