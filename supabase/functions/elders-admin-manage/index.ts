@@ -28,6 +28,14 @@ Deno.serve(async req=>{
  if(!canManage)return reply({error:"You do not have permission to manage Elders administrator accounts."},403);
  let body:any;try{body=await req.json()}catch{return reply({error:"Invalid request body."},400)}
  const action=String(body.action||"");
+ if(action==="audit"){
+  const {data,error}=await admin.from("pastor_admin_audit").select("id,actor_user_id,submission_id,entity_type,entity_id,action,note,created_at").order("created_at",{ascending:false}).limit(100);
+  if(error)return reply({error:"Could not load administrator activity."},500);
+  const ids=[...new Set((data||[]).map(x=>x.actor_user_id).filter(Boolean))];
+  const {data:users}=ids.length?await admin.from("elders_admin_users").select("user_id,email").in("user_id",ids):{data:[]};
+  const emails=new Map((users||[]).map(x=>[x.user_id,x.email]));
+  return reply({activity:(data||[]).map(x=>({...x,actor_email:emails.get(x.actor_user_id)||"Former administrator"}))});
+ }
  if(action==="list"){
   const {data,error}=await admin.from("elders_admin_users").select("user_id,email,role,permissions,created_at").order("created_at",{ascending:true});
   if(error)return reply({error:"Could not load administrator accounts."},500);
