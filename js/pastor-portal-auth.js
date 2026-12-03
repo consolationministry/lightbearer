@@ -40,7 +40,7 @@ export async function pastorSignedFileUrl(path,expiresIn=3600) {
     method:'POST',headers:headers(session.access_token),body:JSON.stringify({expiresIn})
   });
   const data=await parse(response);
-  return BASE+(data.signedURL||data.signedUrl||'');
+  const signed=data.signedURL||data.signedUrl||'';if(/^https?:\\/\\//i.test(signed))return signed;return BASE+(signed.startsWith('/storage/v1/')?signed:'/storage/v1'+(signed.startsWith('/')?signed:'/'+signed));
 }
 
 export function pastorAccessToken(){return sessionRead()?.access_token||''}
