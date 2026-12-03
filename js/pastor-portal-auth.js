@@ -1,6 +1,6 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../admin/config.js';
 
-const BASE = String(SUPABASE_URL || '').replace(/\\/+$/, '');
+const BASE = String(SUPABASE_URL || '').replace(/\/+$/, '');
 const STORE = 'lightbearer-pastor-session-v1';
 
 function sessionRead(){try{return JSON.parse(localStorage.getItem(STORE)||'null')}catch{return null}}
@@ -21,7 +21,7 @@ export async function pastorRequestLogin(identifier){
 export async function pastorHandleAuthCallback(){
  const hash=new URLSearchParams(location.hash.replace(/^#/,''));
  const error=hash.get('error_description')||new URLSearchParams(location.search).get('error_description');
- if(error)throw new Error(decodeURIComponent(error.replace(/\\+/g,' ')));
+ if(error)throw new Error(decodeURIComponent(error.replace(/\+/g,' ')));
  const accessToken=hash.get('access_token');
  const refreshToken=hash.get('refresh_token');
  if(!accessToken||!refreshToken)throw new Error('This sign-in link is incomplete or has expired. Return to Pastor Portal and request a new link.');
