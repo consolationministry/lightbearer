@@ -214,5 +214,13 @@ requireEldersAdmin().then((currentAdmin) => {
   if (!currentAdmin) return;
   admin = currentAdmin;
   $('#er-identity').textContent = admin.email || 'Authorised administrator';
+  const permissions = admin.permissions || {};
+  const visibility = { profiles: 'pastor_submissions', gallery: 'pastor_submissions', programmes: 'programmes', reports: 'reports', payments: 'payments' };
+  document.querySelectorAll('#er-tabs [data-tab]').forEach((button) => {
+    const permission = visibility[button.dataset.tab];
+    button.hidden = Boolean(permission && permissions[permission] !== true && admin.role !== 'super_admin');
+  });
+  const firstTab = document.querySelector('#er-tabs [data-tab]:not([hidden])');
+  if (firstTab) { tab = firstTab.dataset.tab; document.querySelectorAll('#er-tabs button').forEach((button) => button.classList.toggle('active', button === firstTab)); }
   load();
 }).catch(() => location.replace('./elders-login.html'));
