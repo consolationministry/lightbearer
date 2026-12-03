@@ -72,7 +72,7 @@
 .pm-hero p { margin: .7rem auto 0; max-width: 34rem; color: rgba(255,255,255,.85); font-size: .95rem; line-height: 1.6; }
 
 .pm-shell { max-width: 56rem; margin: 0 auto; padding: 1.2rem 1rem 4.5rem; }
-.pm-shell.wide { max-width: 68rem; }
+.pm-shell.wide { max-width: 90rem; }
 .pm-lift { margin-top: -2rem; position: relative; z-index: 2; }
 
 .pm-card {
@@ -257,8 +257,27 @@
 /* Directory */
 .pm-toolbar { display: grid; gap: .6rem; grid-template-columns: 1fr; margin-bottom: 1rem; }
 @media (min-width: 640px) { .pm-toolbar { grid-template-columns: 1.4fr .9fr .9fr; align-items: end; } }
-.pm-directory { display: grid; gap: 1rem; grid-template-columns: 1fr; }
-@media (min-width: 760px) { .pm-directory { grid-template-columns: 1fr 1fr; } }
+.pm-directory { display: grid; gap: .85rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 700px) { .pm-directory { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; } }
+@media (min-width: 1200px) { .pm-directory { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; } }
+.pm-pastor { min-width: 0; }
+.pm-pastor-top { align-items: flex-start; padding: .85rem; gap: .6rem; }
+.pm-avatar { width: 52px; height: 52px; }
+.pm-pastor-id h3 { font-size: .92rem; overflow-wrap: anywhere; }
+.pm-pastor-id p { font-size: .72rem; }
+.pm-badge { font-size: .58rem; letter-spacing: .04em; }
+.pm-pastor-bio { padding: 0 .85rem .8rem; font-size: .78rem; }
+.pm-pastor-actions { gap: .3rem; padding: .65rem .7rem .8rem; }
+.pm-act { min-height: 44px; font-size: .62rem; }
+.pm-view { padding: .55rem .5rem .75rem; font-size: .72rem; }
+@media (max-width: 390px) {
+  .pm-directory { gap: .6rem; }
+  .pm-pastor-top { display: block; padding: .7rem; }
+  .pm-avatar { width: 48px; height: 48px; margin-bottom: .55rem; }
+  .pm-pastor-id h3 { font-size: .82rem; }
+  .pm-pastor-id p { font-size: .68rem; }
+  .pm-pastor-actions { grid-template-columns: 1fr; }
+}
 .pm-pastor {
   display: flex; flex-direction: column; background: #fff; border: 1px solid var(--p-line);
   border-radius: 18px; overflow: hidden; box-shadow: 0 10px 30px rgba(76,21,148,.06);
