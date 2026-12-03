@@ -46,6 +46,31 @@ for (const permission of manifestPermissions) {
   }
 }
 
+// The in-app updater hands the downloaded APK to Android's package installer
+// through @capawesome-team/capacitor-file-opener, which asks for a content URI
+// from androidx FileProvider under "<applicationId>.fileprovider". Without this
+// declaration openFile() throws and the installer never appears, so the update
+// could download but never install. The authority is namespaced per app, so the
+// member and admin APKs never share a provider.
+if (!finalManifest.includes("androidx.core.content.FileProvider")) {
+  const authority = "${applicationId}.fileprovider";
+  const providerBlock = [
+    "<provider",
+    '            android:name="androidx.core.content.FileProvider"',
+    '            android:authorities="' + authority + '"',
+    '            android:exported="false"',
+    '            android:grantUriPermissions="true">',
+    "            <meta-data",
+    '                android:name="android.support.FILE_PROVIDER_PATHS"',
+    '                android:resource="@xml/file_paths" />',
+    "        </provider>"
+  ].join("\n");
+  if (!finalManifest.includes("</application>")) {
+    throw new Error("The generated AndroidManifest.xml has no <application> element to host the update file provider.");
+  }
+  finalManifest = finalManifest.replace("</application>", "        " + providerBlock + "\n    </application>");
+}
+
 await writeFile(gradlePath, patchedGradle);
 await writeFile(manifestPath, finalManifest);
 const xmlDir = path.join(androidApp, "src/main/res/xml");
