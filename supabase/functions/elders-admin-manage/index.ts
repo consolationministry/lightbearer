@@ -57,6 +57,10 @@ Deno.serve(async req=>{
   const role=String(body.role||target.role);
   if(!["administrator","reviewer","super_admin"].includes(role))return reply({error:"Choose a valid administrator role."},400);
   if((role==="super_admin"||target.role==="super_admin")&&!isSuper)return reply({error:"Only a super administrator can change super administrator roles."},403);
+  if(target.role==="super_admin"&&role!=="super_admin"){
+   const {count}=await admin.from("elders_admin_users").select("*",{count:"exact",head:true}).eq("role","super_admin");
+   if((count||0)<=1)return reply({error:"The last super administrator cannot be demoted."},409);
+  }
   const permissions=cleanPermissions(body.permissions,isSuper);
   if(role==="super_admin")for(const k of allowed)permissions[k]=true;
   const {error}=await admin.from("elders_admin_users").update({role,permissions}).eq("user_id",id);
