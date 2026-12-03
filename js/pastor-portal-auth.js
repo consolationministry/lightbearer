@@ -29,7 +29,7 @@ export async function pastorUploadFile(file, submissionId, category) {
   const safe=String(file.name||'file').normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||'file';
   const path=[session.user?.id||'',submissionId,category,crypto.randomUUID()+'-'+safe].join('/');
   const response=await fetch(BASE+'/storage/v1/object/pastor-portal-private/'+path.split('/').map(encodeURIComponent).join('/'),{
-    method:'POST',headers:{...headers(session.access_token),'x-upsert':'false','cache-control':'3600'},body:file
+    method:'POST',headers:{...headers(session.access_token),'Content-Type':file.type,'x-upsert':'false','cache-control':'3600'},body:file
   });
   return parse(response).then(()=>path);
 }
