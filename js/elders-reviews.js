@@ -5,7 +5,7 @@ const base = String(SUPABASE_URL || '').replace(/\/+$/, '');
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 let queue = { profiles: [], programmes: [], reports: [], gallery: [], payments: [], payment_summary: {} };
-let tab = 'profiles';
+let tab = new URLSearchParams(location.search).get('tab') || 'profiles';
 let admin = null;
 
 function msg(message, error = false) {
@@ -220,7 +220,25 @@ requireEldersAdmin().then((currentAdmin) => {
     const permission = visibility[button.dataset.tab];
     button.hidden = Boolean(permission && permissions[permission] !== true && admin.role !== 'super_admin');
   });
+  const requestedTab = tab;
+  const requestedButton = document.querySelector('#er-tabs [data-tab="' + requestedTab + '"]:not([hidden])');
   const firstTab = document.querySelector('#er-tabs [data-tab]:not([hidden])');
-  if (firstTab) { tab = firstTab.dataset.tab; document.querySelectorAll('#er-tabs button').forEach((button) => button.classList.toggle('active', button === firstTab)); }
+  const selected = requestedButton || firstTab;
+  if (selected) {
+    tab = selected.dataset.tab;
+    document.querySelectorAll('#er-tabs button').forEach((button) => button.classList.toggle('active', button === selected));
+  }
+  const pageCopy = {
+    profiles: ['Profile Reviews', 'Review pastor profile changes and approve, reject or request revisions.'],
+    programmes: ['Programme Reviews', 'Review special programme submissions and their supporting flyers.'],
+    reports: ['Church Reports', 'Review submitted church reports and supporting documents.'],
+    gallery: ['Gallery Reviews', 'Review submitted gallery photographs before public publication.'],
+    payments: ['Payments & Invoices', 'Oversee pastor invoices, payment status and internal church-office notes.']
+  }[tab];
+  if (pageCopy) {
+    $('#er-page-title').textContent = pageCopy[0];
+    $('#er-page-description').textContent = pageCopy[1];
+    document.title = pageCopy[0] + ' · Lightbearer';
+  }
   load();
 }).catch(() => location.replace('./elders-login.html'));
