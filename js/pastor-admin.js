@@ -19,7 +19,7 @@ const filters = {
   church: document.querySelector('#admin-church'),
 };
 
-const state = { key: '', rows: [], stats: null, open: new Set(), detail: new Map(), busy: new Set(), timer: null };
+const state = { key: '', rows: [], stats: null, open: new Set(), detail: new Map(), portal: new Map(), issued: new Map(), busy: new Set(), timer: null };
 
 /* ------------------------------------------------------------------ flash */
 let flashTimer = null;
@@ -73,6 +73,24 @@ function summary(row) {
     '</div>';
 }
 
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0 or 1: codes are read aloud
+
+function randomSetupCode() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  const chars = Array.from(bytes).map((byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join('');
+  return 'LB-' + chars.slice(0, 4) + '-' + chars.slice(4, 8);
+}
+
+// Same normalisation the edge function uses, so the stored hash matches what the
+// pastor types even with spaces, dashes or lower case.
+async function hashCode(code) {
+  const clean = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
+  const bytes = new TextEncoder().encode(clean);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function detailHtml(row) {
   const photos = (row.photos || []).map(photoUrl);
   const fields = [
@@ -123,11 +141,50 @@ function detailHtml(row) {
       '</div></div>' : '<div class="pm-detail-extra"><h4>Photographs</h4><p class="pm-upload-note">No photograph attached.</p></div>') +
     (row.church_photo_path ? '<div class="pm-detail-extra"><h4>Church photograph</h4><div class="pm-gallery"><button type="button" class="pm-gallery-item" data-src="' + escapeHtml(photoUrl(row.church_photo_path)) + '"><img alt="" loading="lazy" src="' + escapeHtml(photoUrl(row.church_photo_path)) + '"></button></div></div>' : '') +
     '</div>' +
-    '<div class="pm-admin-actions">' + actions +
+    '<div class="pm-admin-actions">' + portalHtml(row.id, row) + actions +
     (waNumber ? '<a class="pm-secondary" target="_blank" rel="noopener" href="https://wa.me/' + escapeHtml(waNumber) + '">Message on WhatsApp</a>' : '') +
     (row.status === 'published' ? '<a class="pm-secondary" target="_blank" rel="noopener" href="./pastor.html?id=' + encodeURIComponent(row.id) + '">Open public profile</a>' : '') +
     '<p class="pm-upload-note" style="margin:.2rem 0 0">Publishing makes the profile public immediately. Unpublishing hides it again.</p>' +
     '</div></div>';
+}
+
+function portalHtml(id, row) {
+  const info = state.portal.get(id);
+  const issued = state.issued.get(id);
+  const busy = state.busy.has(id);
+  const hasLogin = info ? info.has_login === true : null;
+  const blocked = row.status === 'rejected' || !(row.email || (info && info.email));
+  const openUntil = info && info.open_code_expires_at ? shortDate(info.open_code_expires_at) : '';
+
+  const statusLine = hasLogin === null
+    ? 'Portal login: checking...'
+    : hasLogin
+      ? 'Portal login: password sign-in is active' + (info.last_seen_at ? ' - last opened ' + shortDate(info.last_seen_at) : '')
+      : 'Portal login: registered, no password yet';
+
+  let codeCard = '';
+  if (issued) {
+    codeCard = '<div class="pm-setup-code"><span>Give this code to ' + escapeHtml(row.full_name || 'the pastor') +
+      ' by phone or WhatsApp</span><strong>' + escapeHtml(issued.code) + '</strong>' +
+      '<button type="button" class="pm-secondary" data-act="copy-code" data-id="' + escapeHtml(id) + '">Copy code</button>' +
+      '<small>Works once, for 14 days. It is not shown again after you leave this page.</small></div>';
+  } else if (openUntil) {
+    codeCard = '<p class="pm-upload-note">A setup code is already open until ' + escapeHtml(openUntil) + '. Issuing a new one cancels it.</p>';
+  }
+
+  const issueLabel = issued ? 'Issue another code' : hasLogin ? 'Issue a new setup code' : 'Issue setup code';
+
+  return '<div class="pm-portal-block">' +
+    '<h4>Password setup</h4>' +
+    '<p class="pm-portal-status">' + escapeHtml(statusLine) + '</p>' +
+    codeCard +
+    '<div class="pm-portal-actions">' +
+    '<button type="button" class="pm-secondary" data-act="issue-code" data-id="' + escapeHtml(id) + '"' + (busy || blocked ? ' disabled' : '') + '>' + issueLabel + '</button>' +
+    (openUntil ? '<button type="button" class="pm-danger" data-act="cancel-code" data-id="' + escapeHtml(id) + '"' + (busy ? ' disabled' : '') + '>Cancel open code</button>' : '') +
+    '</div>' +
+    (blocked ? '<p class="pm-upload-note">' + (row.status === 'rejected' ? 'Restore this registration to review before issuing a portal code.' : 'This registration has no email address, so no login can be made for it yet.') + '</p>' : '') +
+    '<p class="pm-upload-note">Pastors who registered before passwords can open <a href="./pastor-password-setup.html" target="_blank" rel="noopener">the password setup page</a> and enter their email plus this code. An email alone never sets a password.</p>' +
+    '</div>';
 }
 
 function renderList() {
@@ -164,8 +221,12 @@ async function toggle(id) {
   renderList();
   if (!state.detail.has(id)) {
     try {
-      const detail = await rpc('pastor_admin_detail', { p_key: state.key, p_id: id });
+      const [detail, portal] = await Promise.all([
+        rpc('pastor_admin_detail', { p_key: state.key, p_id: id }),
+        rpc('pastor_admin_portal_state', { p_key: state.key, p_submission_id: id }).catch(() => null),
+      ]);
       state.detail.set(id, detail);
+      if (portal) state.portal.set(id, portal);
     } catch (error) {
       say(error.message, 'error');
       state.open.delete(id);
@@ -174,7 +235,67 @@ async function toggle(id) {
   }
 }
 
+/* --------------------------------------------------------- password setup */
+async function manageSetupCode(action, id) {
+  const row = state.rows.find((item) => item.id === id) || {};
+  const name = row.full_name || 'this pastor';
+
+  if (action === 'cancel-code') {
+    if (!window.confirm('Cancel the open setup code for ' + name + '? Any code already handed out will stop working.')) return;
+    state.busy.add(id);
+    renderList();
+    try {
+      await rpc('pastor_admin_cancel_setup_code', { p_key: state.key, p_submission_id: id });
+      state.issued.delete(id);
+      const info = state.portal.get(id);
+      if (info) state.portal.set(id, { ...info, open_code_expires_at: null, open_code_created_at: null });
+      say('The setup code for ' + name + ' was cancelled.', 'ok');
+    } catch (error) {
+      say(error.message, 'error');
+    } finally {
+      state.busy.delete(id);
+      renderList();
+    }
+    return;
+  }
+
+  state.busy.add(id);
+  renderList();
+  try {
+    const code = randomSetupCode();
+    const hash = await hashCode(code);
+    const result = await rpc('pastor_admin_issue_setup_code', {
+      p_key: state.key,
+      p_submission_id: id,
+      p_code_hash: hash,
+      p_valid_days: 14,
+    });
+    state.issued.set(id, { code, expiresAt: result && result.expires_at });
+    const info = state.portal.get(id) || {};
+    state.portal.set(id, { ...info, has_login: info.has_login === true, email: (result && result.email) || info.email, open_code_expires_at: (result && result.expires_at) || null });
+    say('Setup code ready for ' + name + '. Send it by phone or WhatsApp; it works once and is not visible again after you leave this page.', 'ok');
+  } catch (error) {
+    say(error.message, 'error');
+  } finally {
+    state.busy.delete(id);
+    renderList();
+  }
+}
+
 async function act(action, id) {
+
+  if (action === 'copy-code') {
+    const issued = state.issued.get(id);
+    if (!issued) return;
+    try {
+      await navigator.clipboard.writeText(issued.code);
+      say('Setup code copied. Send it to the pastor by phone or WhatsApp.', 'ok');
+    } catch {
+      say('Copy failed. Select the code and copy it by hand: ' + issued.code, 'error');
+    }
+    return;
+  }
+  if (action === 'issue-code' || action === 'cancel-code') return manageSetupCode(action, id);
   const row = state.rows.find((item) => item.id === id);
   const name = row ? row.full_name : 'this minister';
   if (action === 'reject' && !window.confirm('Reject the submission from ' + name + '? It will disappear from the public directory and can be restored later.')) return;

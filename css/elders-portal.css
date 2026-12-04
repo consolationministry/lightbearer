@@ -28,3 +28,41 @@ body{margin:0;font-family:'DM Sans',sans-serif;color:var(--ea-ink)}
 .elders-login-foot{font-size:.72rem;line-height:1.5;text-align:center;color:#8990a5;margin:22px 0 0}
 .elders-back-link{font-size:.82rem;color:#536080;text-decoration:none}
 @media(max-width:420px){.elders-login-card{border-radius:19px}}
+
+
+/* ---------------------------------------------- pastor password setup block */
+.pm-portal-block{
+  border:1px solid rgba(23,37,84,.12);
+  border-radius:14px;
+  padding:14px 16px;
+  margin:0 0 14px;
+  background:#f8fafc;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.pm-portal-block h4{margin:0;font-size:.95rem;color:#172554}
+.pm-portal-status{margin:0;font-size:.86rem;color:#334155}
+.pm-portal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.pm-portal-actions .pm-secondary,.pm-portal-actions .pm-danger{width:auto}
+.pm-setup-code{
+  display:grid;
+  gap:6px;
+  padding:12px 14px;
+  border:1px dashed rgba(180,140,50,.55);
+  border-radius:12px;
+  background:#fffdf5;
+}
+.pm-setup-code span{font-size:.78rem;letter-spacing:.02em;text-transform:uppercase;color:#7c5e18}
+.pm-setup-code strong{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:1.32rem;
+  letter-spacing:.14em;
+  color:#172554;
+  word-break:break-all;
+}
+.pm-setup-code .pm-secondary{width:auto;justify-self:start}
+.pm-setup-code small{font-size:.74rem;color:#64748b;line-height:1.45}
+@media (max-width:560px){
+  .pm-setup-code strong{font-size:1.18rem;letter-spacing:.1em}
+}

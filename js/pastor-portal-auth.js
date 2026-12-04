@@ -73,6 +73,36 @@ export async function pastorSignIn(identifier, password) {
   return pastorStoreSession(data);
 }
 
+// First-password setup for pastors who registered before passwords existed.
+//
+// Step 1 sends only the email and always gets the same neutral answer back, so the
+// page cannot be used to find out who is registered. Step 2 sends the email plus the
+// one-time setup code an Elders administrator issued. Without that code nothing can
+// be changed, because owning an email address is not proven by typing it.
+export async function pastorPasswordSetupStep(email) {
+  const response = await fetch(BASE + '/functions/v1/pastor-password-setup', {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({ email: String(email || '').trim() }),
+  });
+  return parse(response);
+}
+
+export async function pastorPasswordSetup(email, code, password) {
+  const response = await fetch(BASE + '/functions/v1/pastor-password-setup', {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({
+      email: String(email || '').trim(),
+      code: String(code || '').trim(),
+      password: String(password || ''),
+    }),
+  });
+  const data = await parse(response);
+  if (data?.access_token && data?.refresh_token) return { ...data, session: pastorStoreSession(data) };
+  return data;
+}
+
 export function pastorStoreSession(data) {
   if (!data?.access_token || !data?.refresh_token) throw new Error('The login service did not return a valid session. Please try again.');
   const session = normalizeSession(data);
