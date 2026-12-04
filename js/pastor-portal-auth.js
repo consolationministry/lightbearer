@@ -1,6 +1,6 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../admin/config.js';
 
-const BASE = String(SUPABASE_URL || '').replace(/\\/+$/, '');
+const BASE = String(SUPABASE_URL || '').replace(/\/+$/, '');
 const STORE = 'lightbearer-pastor-session-v1';
 
 function sessionRead(){try{return JSON.parse(localStorage.getItem(STORE)||'null')}catch{return null}}
