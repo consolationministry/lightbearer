@@ -266,11 +266,40 @@ async function review(button) {
   }
 }
 
+function syncReviewRoute() {
+  const url = new URL(location.href);
+  url.searchParams.set('tab', tab);
+  history.replaceState({ ...history.state, eldersReviewTab: tab }, '', url);
+  document.querySelectorAll('#er-tabs [data-tab]').forEach((button) => {
+    const selected = button.dataset.tab === tab;
+    button.classList.toggle('active', selected);
+    if (selected) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('#ea-nav a').forEach((link) => {
+    const target = new URL(link.href, location.href);
+    const selected = target.pathname === location.pathname &&
+      target.searchParams.get('tab') === tab;
+    link.classList.toggle('active', selected);
+    if (selected) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+}
+
 $('#er-tabs').addEventListener('click', (event) => {
   const button = event.target.closest('[data-tab]');
-  if (!button) return;
+  if (!button || button.hidden) return;
   tab = button.dataset.tab;
-  document.querySelectorAll('#er-tabs button').forEach((item) => item.classList.toggle('active', item === button));
+  syncReviewRoute();
+  render();
+});
+
+window.addEventListener('popstate', () => {
+  const requested = new URLSearchParams(location.search).get('tab') || 'profiles';
+  const button = document.querySelector('#er-tabs [data-tab="' + requested + '"]:not([hidden])');
+  if (!button) return;
+  tab = requested;
+  syncReviewRoute();
   render();
 });
 $('#er-refresh').addEventListener('click', load);
@@ -290,7 +319,7 @@ requireEldersAdmin().then((currentAdmin) => {
   const selected = requestedButton || firstTab;
   if (selected) {
     tab = selected.dataset.tab;
-    document.querySelectorAll('#er-tabs button').forEach((button) => button.classList.toggle('active', button === selected));
+    syncReviewRoute();
   }
   const pageCopy = {
     profiles: ['Profile Reviews', 'Review pastor profile changes and approve, reject or request revisions.'],
