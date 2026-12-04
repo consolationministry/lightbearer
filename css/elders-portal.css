@@ -1,0 +1,30 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+:root{color-scheme:light;--ea-ink:#171c36;--ea-muted:#68708a;--ea-line:#e6e9f2;--ea-blue:#3156d8;--ea-navy:#171c36}
+*{box-sizing:border-box}
+body{margin:0;font-family:'DM Sans',sans-serif;color:var(--ea-ink)}
+.elders-auth-page{min-height:100vh;background:radial-gradient(circle at 12% 12%,#e9edff 0,transparent 34%),linear-gradient(145deg,#f8f9fd,#eef1fa);display:grid;place-items:center;padding:28px 16px}
+.elders-login-shell{width:min(100%,460px);display:grid;justify-items:center;gap:22px}
+.elders-brand{display:flex;align-items:center;gap:12px;color:var(--ea-ink);text-decoration:none}
+.elders-brand img{width:46px;height:46px;object-fit:contain;border-radius:14px}
+.elders-brand span{display:grid;gap:3px}
+.elders-brand strong{font:800 .88rem Manrope,sans-serif;letter-spacing:.14em}
+.elders-brand small{font-size:.75rem;color:var(--ea-muted)}
+.elders-login-card{width:100%;background:#fff;border:1px solid var(--ea-line);border-radius:24px;padding:clamp(24px,6vw,38px);box-shadow:0 24px 70px #1b2a5714}
+.elders-login-symbol{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:#edf1ff;color:var(--ea-blue);font-size:1.5rem;margin-bottom:22px}
+.elders-eyebrow{font-size:.68rem;font-weight:800;letter-spacing:.14em;color:var(--ea-blue);margin:0 0 9px}
+.elders-login-card h1{font:800 clamp(1.7rem,5vw,2.1rem) Manrope,sans-serif;margin:0 0 9px}
+.elders-muted{font-size:.9rem;color:var(--ea-muted);line-height:1.6;margin:0 0 26px}
+.elders-login-card form{display:grid;gap:10px}
+.elders-login-card label{font-size:.8rem;font-weight:700;margin-top:7px}
+.elders-login-card input{width:100%;height:51px;border:1px solid #dfe3ed;border-radius:12px;padding:0 14px;font:500 .92rem 'DM Sans',sans-serif;outline:none;background:#fff;color:var(--ea-ink)}
+.elders-login-card input:focus{border-color:var(--ea-blue);box-shadow:0 0 0 3px #3156d81a}
+.elders-password-wrap{position:relative}
+.elders-password-wrap input{padding-right:66px}
+.elders-password-wrap button{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--ea-blue);font-weight:700;cursor:pointer;padding:8px}
+.elders-submit{margin-top:12px;width:100%;height:53px;border:0;border-radius:13px;background:linear-gradient(110deg,#3156d8,#233eaa);color:#fff;font:700 .93rem 'DM Sans',sans-serif;cursor:pointer;box-shadow:0 12px 24px #3156d82b}
+.elders-submit span{float:right;font-size:1.2rem;margin-right:8px}
+.elders-submit:disabled{opacity:.7;cursor:wait}
+.elders-error{padding:11px 12px;border-radius:10px;background:#fff0f0;border:1px solid #ffd5d5;color:#a12c2c;font-size:.82rem;line-height:1.5;margin:3px 0}
+.elders-login-foot{font-size:.72rem;line-height:1.5;text-align:center;color:#8990a5;margin:22px 0 0}
+.elders-back-link{font-size:.82rem;color:#536080;text-decoration:none}
+@media(max-width:420px){.elders-login-card{border-radius:19px}}

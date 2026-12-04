@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#171c36">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Elders Administrator Login · Lightbearer</title>
+  <link rel="icon" href="./assets/lightbearer-icon-512.png">
+  <link rel="stylesheet" href="./css/elders-portal.css">
+<link rel="stylesheet" href="./css/portal-mobile-refresh.css"></head>
+<body class="elders-auth-page">
+  <main class="elders-login-shell">
+    <a class="elders-brand" href="./index.html">
+      <img src="./assets/lightbearer-icon-512.png" alt="">
+      <span><strong>LIGHT BEARER</strong><small>Church Administration</small></span>
+    </a>
+    <section class="elders-login-card">
+      <div class="elders-login-symbol" aria-hidden="true">✦</div>
+      <p class="elders-eyebrow">SECURE ADMINISTRATOR ACCESS</p>
+      <h1>Welcome back</h1>
+      <p class="elders-muted">Sign in with your authorised Elders administrator account to continue.</p>
+      <form id="elders-login-form">
+        <label for="elders-email">Email address</label>
+        <input id="elders-email" name="email" type="email" autocomplete="username" value="olaosebikanelijah936@gmail.com" required>
+        <label for="elders-password">Password</label>
+        <div class="elders-password-wrap">
+          <input id="elders-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+          <button type="button" id="toggle-password" aria-label="Show password">Show</button>
+        </div>
+        <p id="elders-login-error" class="elders-error" role="alert" hidden></p>
+        <button class="elders-submit" id="elders-submit" type="submit">Sign in securely <span>→</span></button>
+      </form>
+      <p class="elders-login-foot">Authorised Elders administrators only · Your session is verified by Lightbearer</p>
+    </section>
+    <a class="elders-back-link" href="./pastors.html">← Back to public pastor directory</a>
+  </main>
+  <script type="module">
+    import { loginElders, initializeEldersSession } from './js/elders-auth.js';
+    const form = document.querySelector('#elders-login-form');
+    const email = document.querySelector('#elders-email');
+    const password = document.querySelector('#elders-password');
+    const error = document.querySelector('#elders-login-error');
+    const submit = document.querySelector('#elders-submit');
+    const toggle = document.querySelector('#toggle-password');
+    toggle.addEventListener('click', () => {
+      const visible = password.type === 'text';
+      password.type = visible ? 'password' : 'text';
+      toggle.textContent = visible ? 'Show' : 'Hide';
+      toggle.setAttribute('aria-label', visible ? 'Show password' : 'Hide password');
+    });
+    initializeEldersSession().then(admin => { if (admin) location.replace('./elders-admin.html'); });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      error.hidden = true;
+      submit.disabled = true;
+      submit.textContent = 'Verifying access…';
+      try {
+        await loginElders(email.value, password.value);
+        location.replace('./elders-admin.html');
+      } catch (err) {
+        error.textContent = err.message || 'Sign-in failed. Check your details and try again.';
+        error.hidden = false;
+        submit.disabled = false;
+        submit.innerHTML = 'Sign in securely <span>→</span>';
+      }
+    });
+  </script>
+</body>
+</html>

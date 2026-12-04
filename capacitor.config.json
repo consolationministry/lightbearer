@@ -1,0 +1,11 @@
+{
+  "appId": "org.consolationministry.lightbearer",
+  "appName": "Lightbearer",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "appStartPath": "/"
+  }
+}
