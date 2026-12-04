@@ -14,19 +14,27 @@
 <section class="pp-auth-card">
 <div class="pp-eyebrow">PASTOR &amp; ELDER ACCESS</div>
 <h1 id="auth-title">Welcome to your Pastor Portal</h1>
-<p id="auth-intro">Pastor Portal sign-in is being finalized. Your registration is safe, and the church office can assist with portal access in the meantime.</p>
-<form id="pastor-auth-form">
+<p id="auth-intro">Enter the email address or surname you used during registration. On your first login, you will create a password for future visits.</p>
+<form id="pastor-auth-form" novalidate>
 <label for="pastor-identifier">Registered email address or surname
 <input id="pastor-identifier" name="identifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" required placeholder="Email address or surname">
 </label>
-<p class="pp-note">The planned sign-in uses your registered email address or surname, with no password or OTP.</p>
+<div id="credential-fields" hidden>
+<label for="pastor-password" id="password-label">Password
+<input id="pastor-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Create a password">
+</label>
+<label for="pastor-password-confirm" id="confirm-wrap" hidden>Confirm password
+<input id="pastor-password-confirm" name="password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Enter the password again">
+</label>
+<p class="pp-note" id="credential-help">Use at least 8 characters. Keep your password somewhere safe.</p>
+</div>
 <div id="auth-message" class="pp-message" role="status" aria-live="polite"></div>
-<button class="pp-btn pp-btn-primary" id="auth-submit" type="submit">Login</button>
+<button class="pp-btn pp-btn-primary" id="auth-submit" type="submit">Continue</button>
 </form>
 <a class="pp-back" href="./pastor-registration.html">Not registered yet? Submit your pastor registration</a>
 <a class="pp-back" href="./pastors.html">← View public pastors directory</a>
 </section>
-<p class="pp-auth-foot">Your submitted registration remains saved while sign-in access is finalized.</p>
+<p class="pp-auth-foot">Your registration is kept separately from your portal password. You create your password the first time you sign in.</p>
 </main>
 <script type="module" src="./js/pastor-portal-auth-page.js"></script>
 </body>
