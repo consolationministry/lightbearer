@@ -77,24 +77,31 @@ export async function pastorSignIn(identifier, password) {
 //
 // Step 1 sends only the email and always gets the same neutral answer back, so the
 // page cannot be used to find out who is registered. Step 2 sends the email plus the
-// one-time setup code an Elders administrator issued. Without that code nothing can
-// be changed, because owning an email address is not proven by typing it.
-export async function pastorPasswordSetupStep(email) {
+// temporary password the church office hands over (phone or WhatsApp); on its own that
+// only proves the pastor was given it, and burns nothing, so a reload costs nothing.
+// The third call carries the pastor's own password and uses up the single chance.
+// Typing an email address never proves ownership of it, which is why the email alone
+// can never set a password here.
+export async function pastorPasswordSetupStep(email, temporaryPassword) {
+  const body = { email: String(email || '').trim() };
+  if (typeof temporaryPassword === 'string' && temporaryPassword.length) {
+    body.temporaryPassword = temporaryPassword;
+  }
   const response = await fetch(BASE + '/functions/v1/pastor-password-setup', {
     method: 'POST',
     headers: headers(),
-    body: JSON.stringify({ email: String(email || '').trim() }),
+    body: JSON.stringify(body),
   });
   return parse(response);
 }
 
-export async function pastorPasswordSetup(email, code, password) {
+export async function pastorPasswordSetup(email, temporaryPassword, password) {
   const response = await fetch(BASE + '/functions/v1/pastor-password-setup', {
     method: 'POST',
     headers: headers(),
     body: JSON.stringify({
       email: String(email || '').trim(),
-      code: String(code || '').trim(),
+      temporaryPassword: String(temporaryPassword || ''),
       password: String(password || ''),
     }),
   });

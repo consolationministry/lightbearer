@@ -1,24 +1,32 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-// Pastor Portal: first-password setup for pastors who registered before password
+// Pastor Portal: first-password setup for the pastors who registered before password
 // sign-in existed.
 //
-// An email address on its own is not proof of ownership, so this function never
-// creates a password from an email alone. It needs the registered email AND a
-// one-time setup code that an Elders administrator issued and handed over by phone
-// or WhatsApp. Without both, nothing here can be used to take over an account.
+// An email address on its own is not proof of ownership, so this function never sets a
+// password from an email alone. It needs the registered email AND the shared temporary
+// password the church office gives out by phone or WhatsApp, and it only works for the
+// small frozen set of registrations the migration armed (see
+// supabase/migrations/202612040003_pastor_bootstrap_password.sql).
+//
+// The temporary password lives only in the server secret PASTOR_BOOTSTRAP_PASSWORD.
+// It is never in this repo, the database, the public site, or any response.
 //
 // Step 1 (email only) always answers the same way, whether or not the email is on
 // file, so this endpoint cannot be used to discover who has registered.
 //
-// Step 2 (email + code + password) creates the Supabase Auth login, links it to the
-// registration, burns the code and returns a normal session so the pastor lands in
-// the portal already signed in.
+// Step 2 (email + temporary password) checks both and burns nothing, so a reload or a
+// mistyped new password costs the pastor nothing.
+//
+// Step 3 (email + temporary password + new password) re-checks, burns the one use,
+// creates the Supabase Auth login, links it to the registration and returns a normal
+// session so the pastor lands in the portal already signed in.
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
 const serviceKey = secretKeysRaw ? JSON.parse(secretKeysRaw).default : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const bootstrapPassword = Deno.env.get("PASTOR_BOOTSTRAP_PASSWORD") ?? "";
 const admin = createClient(supabaseUrl, serviceKey || "", {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -38,19 +46,29 @@ const MAX_PASSWORD = 128;
 
 // Identical for every email, so step 1 leaks nothing.
 const STEP_ONE_MESSAGE =
-  "To finish setting up your password, enter the setup code the church office gave you. " +
-  "This page cannot confirm email addresses over the internet, so ask the office for a code if you do not have one.";
+  "To finish setting up your password, enter the temporary password the church office gave you. " +
+  "This page cannot confirm email addresses over the internet, so ask the office if you do not have one.";
 
-const CODE_FAIL =
-  "That email address and setup code do not match our records. Check both, or contact the church office for a new code.";
+const TEMP_FAIL =
+  "That email address and temporary password do not match a registration waiting for a password. " +
+  "Check both, or contact the church office.";
 
 function normaliseEmail(value: unknown) {
   return String(value ?? "").trim().toLowerCase().slice(0, 254);
 }
 
-// Codes are typed by hand, so dashes, spaces and case are ignored.
-export function normaliseCode(value: unknown) {
-  return String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 32);
+// Compare without leaking how much of the value matched, so the endpoint cannot be
+// used to guess the temporary password one character at a time.
+function sameSecret(given: string, expected: string) {
+  if (!expected) return false;
+  const a = new TextEncoder().encode(given);
+  const b = new TextEncoder().encode(expected);
+  let diff = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i += 1) {
+    diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  }
+  return diff === 0;
 }
 
 async function digest(value: string) {
@@ -77,8 +95,13 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
   if (!serviceKey) return reply({ error: "Password setup is not configured on the server." }, 503);
+  if (!bootstrapPassword) {
+    // Nothing works while the temporary password has not been set on the server, so
+    // say so plainly instead of pretending an attempt failed.
+    return reply({ error: "Password setup is not open yet. Please contact the church office." }, 503);
+  }
 
-  let body: { email?: string; code?: string; password?: string };
+  let body: { email?: string; temporaryPassword?: string; password?: string };
   try {
     body = await req.json();
   } catch {
@@ -89,10 +112,10 @@ Deno.serve(async (req) => {
   if (!email || !email.includes("@") || email.length < 5) {
     return reply({ error: "Enter the email address you registered with." }, 400);
   }
-  const code = normaliseCode(body.code);
+  const temporaryPassword = typeof body.temporaryPassword === "string" ? body.temporaryPassword : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  const emailHash = await digest("claim-email:" + email);
+  const emailHash = await digest("setup-email:" + email);
   const ipHash = await digest("ip:" + clientIp(req));
 
   for (const key of [emailHash, ipHash]) {
@@ -112,91 +135,83 @@ Deno.serve(async (req) => {
   }
 
   // ---- Step 1: email only. Same answer for everyone, on purpose.
-  if (!code) {
-    return reply({ step: "code", message: STEP_ONE_MESSAGE });
+  if (!temporaryPassword) {
+    return reply({ step: "temporary", message: STEP_ONE_MESSAGE });
   }
 
   const fail = async () => {
     await admin.rpc("pastor_auth_record_attempt", { p_attempt_key: emailHash, p_outcome: "failure" });
     await admin.rpc("pastor_auth_record_attempt", { p_attempt_key: ipHash, p_outcome: "failure" });
-    return reply({ error: CODE_FAIL }, 400);
+    return reply({ error: TEMP_FAIL, field: "temporaryPassword" }, 400);
   };
 
-  if (!password) return reply({ error: "Choose a password.", field: "password" }, 400);
+  const { data: grant, error: grantError } = await admin.rpc("pastor_bootstrap_verify", { p_email: email });
+  if (grantError) return reply({ error: "Password setup is temporarily unavailable. Try again shortly." }, 503);
+  if (!grant?.ok) return fail();
+  if (!sameSecret(temporaryPassword, bootstrapPassword)) return fail();
+
+  // ---- Step 2: right email and right temporary password. Burn nothing.
+  if (!password) {
+    return reply({
+      ok: true,
+      step: "password",
+      message: "That matched. Now choose your own password.",
+      pastor: { reference: grant.reference, surname: grant.surname },
+    });
+  }
+
   const problem = passwordProblem(password);
   if (problem) return reply({ error: problem, field: "password" }, 400);
 
-  const codeHash = await digest(code);
-  const { data: claim, error: claimError } = await admin.rpc("pastor_auth_claim_verify", {
-    p_email: email,
-    p_code_hash: codeHash,
+  // ---- Step 3: set it. One use only, so a used temporary password is dead here.
+  const { data: consumed, error: consumeError } = await admin.rpc("pastor_bootstrap_consume", {
+    p_submission_id: grant.submission_id,
   });
-  if (claimError) return reply({ error: "Password setup is temporarily unavailable. Try again shortly." }, 503);
-  if (!claim?.ok) return fail();
-
-  const { data: target, error: targetError } = await admin.rpc("pastor_auth_claim_target", {
-    p_submission_id: claim.submission_id,
-    p_email: claim.email,
-  });
-  if (targetError) return reply({ error: "Password setup is temporarily unavailable. Try again shortly." }, 503);
-  if (target?.action === "refuse") {
-    await admin.rpc("pastor_auth_record_attempt", { p_attempt_key: emailHash, p_outcome: "failure" });
+  if (consumeError) return reply({ error: "Password setup is temporarily unavailable. Try again shortly." }, 503);
+  if (!consumed) {
     return reply(
-      {
-        error:
-          "This email address is already attached to a different login. Please contact the church office so they can sort it out.",
-      },
+      { error: "This temporary password has already been used for that email address. Sign in, or contact the church office." },
       409,
     );
   }
 
-  // Burn the code before touching auth, so one code can only ever produce one login.
-  const { data: consumed, error: consumeError } = await admin.rpc("pastor_auth_claim_consume", {
-    p_claim_id: claim.claim_id,
-  });
-  if (consumeError) return reply({ error: "Password setup is temporarily unavailable. Try again shortly." }, 503);
-  if (!consumed) {
-    return reply({ error: "That setup code has already been used. Ask the church office for a new one." }, 409);
-  }
+  const release = async () => {
+    await admin.rpc("pastor_bootstrap_release", { p_submission_id: grant.submission_id });
+  };
 
-  let userId = "";
-  if (target?.action === "update" && target.user_id) {
-    const { data: updated, error: updateError } = await admin.auth.admin.updateUserById(String(target.user_id), {
-      password,
-    });
-    if (updateError || !updated?.user?.id) {
-      return reply({ error: "Your password could not be saved. Ask the church office for a new code." }, 500);
-    }
-    userId = updated.user.id;
-  } else {
-    const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email: claim.email,
-      password,
-      email_confirm: true,
-      user_metadata: { setup: "pastor-portal-claim", reference: claim.reference, surname: claim.surname },
-    });
-    if (createError || !created?.user?.id) {
-      return reply(
-        {
-          error:
-            "That email address cannot be used for a new login right now. Please contact the church office.",
-        },
-        409,
-      );
-    }
-    userId = created.user.id;
+  const { data: created, error: createError } = await admin.auth.admin.createUser({
+    email: grant.email,
+    password,
+    email_confirm: true,
+    user_metadata: { setup: "pastor-temporary-password", reference: grant.reference, surname: grant.surname },
+  });
+  if (createError || !created?.user?.id) {
+    // The registration was armed only because it had no login, so a failure here means
+    // a login appeared in the meantime. Hand the chance back instead of overwriting
+    // somebody else's password.
+    await release();
+    const duplicate = /already|exists|registered/i.test(createError?.message || "");
+    return reply(
+      {
+        error: duplicate
+          ? "This email address already has a login. Please contact the church office so they can sort it out."
+          : "That email address cannot be used for a new login right now. Please contact the church office.",
+      },
+      409,
+    );
   }
+  const userId = created.user.id;
 
   const { data: link, error: linkError } = await admin.rpc("pastor_auth_link_account", {
     p_user_id: userId,
-    p_email: claim.email,
+    p_email: grant.email,
   });
   if (linkError || !link?.linked) {
-    const reason = link?.reason;
+    await release();
     return reply(
       {
         error:
-          reason === "already_claimed"
+          link?.reason === "already_claimed"
             ? "This login is already attached to another registration. Please contact the church office."
             : "Your login was created but could not be attached to your registration. Please contact the church office.",
       },
@@ -208,7 +223,7 @@ Deno.serve(async (req) => {
   const tokenResponse = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: { apikey: serviceKey!, "Content-Type": "application/json" },
-    body: JSON.stringify({ email: claim.email, password }),
+    body: JSON.stringify({ email: grant.email, password }),
   });
   const raw = await tokenResponse.text();
   let session: any = null;
@@ -219,7 +234,6 @@ Deno.serve(async (req) => {
   }
 
   await admin.rpc("pastor_auth_record_attempt", { p_attempt_key: emailHash, p_outcome: "success" });
-  if (Math.random() < 0.05) await admin.rpc("pastor_auth_claims_prune", {});
 
   if (!tokenResponse.ok || !session?.access_token) {
     // The password is set; the browser can simply sign in with it.
@@ -237,7 +251,7 @@ Deno.serve(async (req) => {
     refresh_token: session.refresh_token,
     expires_in: Number(session.expires_in || 3600),
     token_type: session.token_type || "bearer",
-    user: { id: userId, email: claim.email },
+    user: { id: userId, email: grant.email },
     pastor: {
       submission_id: link.submission_id,
       reference: link.reference,
