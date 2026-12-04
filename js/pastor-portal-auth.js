@@ -103,6 +103,36 @@ export async function pastorPasswordSetup(email, code, password) {
   return data;
 }
 
+// Temporary-password setup: a separate endpoint from the setup-code flow above, so
+// neither flow can affect the other. Step 1 answers the same way for everyone; step 2
+// sends the temporary password the church office handed over and burns nothing; step 3
+// carries the pastor's own password and uses up the single chance for that registration.
+export async function pastorTempPasswordStep(email, temporaryPassword) {
+  const body = { email: String(email || '').trim() };
+  if (typeof temporaryPassword === 'string' && temporaryPassword.length) body.temporaryPassword = temporaryPassword;
+  const response = await fetch(BASE + '/functions/v1/pastor-temp-password', {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify(body),
+  });
+  return parse(response);
+}
+
+export async function pastorTempPasswordSet(email, temporaryPassword, password) {
+  const response = await fetch(BASE + '/functions/v1/pastor-temp-password', {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({
+      email: String(email || '').trim(),
+      temporaryPassword: String(temporaryPassword || ''),
+      password: String(password || ''),
+    }),
+  });
+  const data = await parse(response);
+  if (data?.access_token && data?.refresh_token) return { ...data, session: pastorStoreSession(data) };
+  return data;
+}
+
 export function pastorStoreSession(data) {
   if (!data?.access_token || !data?.refresh_token) throw new Error('The login service did not return a valid session. Please try again.');
   const session = normalizeSession(data);

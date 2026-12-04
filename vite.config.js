@@ -40,6 +40,7 @@ export default defineConfig({
         pastorReceipt: path.resolve(root, "pastor-receipt.html"),
         pastorPasswordReset: path.resolve(root, "pastor-password-reset.html"),
         pastorPasswordSetup: path.resolve(root, "pastor-password-setup.html"),
+        pastorTempPassword: path.resolve(root, "pastor-temp-password.html"),
         eldersManageAdmins: path.resolve(root, "elders-manage-admins.html"),
         eldersPasswordSetup: path.resolve(root, "elders-password-setup.html")
       }
