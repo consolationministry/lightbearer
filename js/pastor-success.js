@@ -17,8 +17,20 @@ if (receipt && receipt.reference) {
   const office = positionLabel(receipt.position);
   title.textContent = name ? 'Registration successful, ' + name : 'Registration successful!';
   copy.textContent = 'Your ' + office.toLowerCase() + ' registration for ' + (receipt.church || 'your church') +
-    ' has been submitted successfully for church review. Your registration has been received. Pastor Portal sign-in will be available once the access service is finalized.';
+    ' has been received and is with the church office for review. Your Pastor Portal login is ready: sign in with ' +
+    (receipt.email ? receipt.email + ' or your surname ' + (receipt.surname || '') : 'your email address or surname') +
+    ' and the password you just created.';
   refValue.textContent = receipt.reference;
+
+  const loginButton = document.querySelector('#portal-login-link') || document.querySelector('a[href="./pastor-login.html"]');
+  if (loginButton) {
+    if (receipt.signed_in) {
+      loginButton.textContent = 'Open my Pastor Portal';
+      loginButton.href = './pastor-dashboard.html';
+    } else if (receipt.email) {
+      loginButton.href = './pastor-login.html?email=' + encodeURIComponent(receipt.email);
+    }
+  }
   try { sessionStorage.removeItem('lb-pastor-receipt'); } catch { /* private mode */ }
 } else {
   refBox.hidden = true;

@@ -1,9 +1,15 @@
 import { isConfigured, newFolder, resizeImage, rpc, uploadPhoto } from './pastor-api.js';
 import { digits, escapeHtml, timeRange } from './pastor-format.js';
+import { pastorCreateAccount, pastorStoreSession } from './pastor-portal-auth.js';
+import { passwordProblem, passwordStrength } from './pastor-auth-rules.js';
 
 const form = document.querySelector('#pastor-form');
 const submitButton = document.querySelector('#submit-button');
 const submitStatus = document.querySelector('#submit-status');
+const passwordInput = document.querySelector('#portal-password');
+const passwordConfirm = document.querySelector('#portal-password-confirm');
+const passwordMeter = document.querySelector('#password-meter');
+const passwordHint = document.querySelector('#password-hint');
 const photoGrid = document.querySelector('#photo-grid');
 const churchWrap = document.querySelector('#church-photo-wrap');
 const programmeList = document.querySelector('#programme-list');
@@ -375,6 +381,17 @@ form.addEventListener('submit', async (event) => {
       return;
     }
   }
+  const passwordIssue = passwordProblem(passwordInput.value, { requireStrong: true });
+  if (passwordIssue) {
+    setStatus(submitStatus, 'Password: ' + passwordIssue, 'error');
+    passwordInput.focus();
+    return;
+  }
+  if (passwordInput.value !== passwordConfirm.value) {
+    setStatus(submitStatus, 'The two passwords do not match.', 'error');
+    passwordConfirm.focus();
+    return;
+  }
   if (!form.elements.consent.checked) {
     setStatus(submitStatus, 'Please give permission to publish the profile.', 'error');
     return;
@@ -426,12 +443,27 @@ form.addEventListener('submit', async (event) => {
       photos: uploaded,
       programmes: isElder ? [] : programmes.filter((p) => p.day_of_week && p.start_time && p.end_time),
     };
-    const result = await rpc('submit_pastor_submission', { p_payload: payload });
+    submitButton.textContent = 'Creating your portal login…';
+    const result = await pastorCreateAccount(payload, passwordInput.value);
+    if (result && result.signed_in && result.access_token && result.refresh_token) {
+      try {
+        pastorStoreSession({
+          access_token: result.access_token,
+          refresh_token: result.refresh_token,
+          expires_in: result.expires_in,
+          token_type: result.token_type,
+          user: result.user,
+        });
+      } catch { /* the success page offers a Login button either way */ }
+    }
     const receipt = {
-      reference: result.reference,
+      reference: result.receipt.reference,
       name: [payload.first_name, payload.surname].filter(Boolean).join(' '),
       position: payload.position,
       church: payload.church_name,
+      surname: result.receipt.surname || payload.surname,
+      email: payload.email,
+      signed_in: !!(result && result.signed_in),
     };
     try { sessionStorage.setItem('lb-pastor-receipt', JSON.stringify(receipt)); } catch { /* private mode */ }
     setStatus(submitStatus, 'Submitted. Taking you to the confirmation…', 'ok');
@@ -443,6 +475,30 @@ form.addEventListener('submit', async (event) => {
     submitting = false;
   }
 });
+
+/* ------------------------------------------------------------------ password */
+function paintPasswordMeter() {
+  const value = passwordInput.value;
+  if (!passwordMeter) return;
+  if (!value) {
+    passwordMeter.dataset.score = '0';
+    passwordHint.textContent = 'Use at least 8 characters, with letters and a number. You will stay signed in on this device after the first login.';
+    return;
+  }
+  const strength = passwordStrength(value);
+  passwordMeter.dataset.score = String(strength.score);
+  passwordHint.textContent = strength.score >= 3
+    ? 'Good password. You will stay signed in on this device after the first login.'
+    : 'Add a few more characters, or mix letters with numbers, for a stronger password.';
+}
+if (passwordInput) {
+  passwordInput.addEventListener('input', paintPasswordMeter);
+  passwordConfirm.addEventListener('input', () => {
+    passwordConfirm.setCustomValidity(
+      passwordConfirm.value && passwordConfirm.value !== passwordInput.value ? 'Passwords do not match.' : ''
+    );
+  });
+}
 
 /* -------------------------------------------------------------------- init */
 renderPhotos();

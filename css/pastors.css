@@ -203,6 +203,39 @@
 .pm-consent { display: flex; gap: .65rem; align-items: flex-start; padding: .9rem; border-radius: 14px; background: var(--p-tint); border: 1px solid var(--p-line); font-size: .82rem; line-height: 1.55; color: var(--p-muted); }
 .pm-consent input { margin-top: .15rem; width: 20px; height: 20px; accent-color: var(--p-primary); flex: 0 0 auto; }
 
+/* ---------------------------------------- pastor portal login (registration) */
+.pm-portal-access {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: 16px;
+  border: 1px solid var(--p-line);
+  background: linear-gradient(180deg, #f7f8ff 0%, #fdfbff 100%);
+  display: grid;
+  gap: .7rem;
+}
+.pm-portal-access h3 { font-size: .95rem; color: var(--p-ink); letter-spacing: -.01em; }
+.pm-portal-access > p { font-size: .82rem; line-height: 1.55; color: var(--p-muted); }
+.pm-portal-access label { display: grid; gap: .4rem; font-size: .78rem; font-weight: 600; color: var(--p-ink); }
+.pm-portal-access input {
+  width: 100%;
+  min-height: 48px;
+  padding: .7rem .85rem;
+  border-radius: 12px;
+  border: 1px solid var(--p-line);
+  background: #fff;
+  font-size: .95rem;
+  color: var(--p-ink);
+  font-family: inherit;
+}
+.pm-portal-access input:focus { outline: none; border-color: var(--p-primary); box-shadow: 0 0 0 3px rgba(23, 37, 84, .12); }
+.pm-password-meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.pm-password-meter i { height: 4px; border-radius: 99px; background: #e6e9f2; }
+.pm-password-meter[data-score="1"] i:nth-child(-n+1) { background: #d9534f; }
+.pm-password-meter[data-score="2"] i:nth-child(-n+2) { background: #d99a2b; }
+.pm-password-meter[data-score="3"] i:nth-child(-n+3) { background: #3f8f5a; }
+.pm-password-meter[data-score="4"] i { background: #2f7d4f; }
+.pm-hint { font-size: .74rem; line-height: 1.5; color: var(--p-muted); margin: 0; }
+
 .pm-review { display: grid; gap: .75rem; }
 .pm-review-block { border: 1px solid var(--p-line); border-radius: 14px; padding: .85rem .9rem; background: #fdfbff; }
 .pm-review-block h3 { font-size: .82rem; letter-spacing: .08em; text-transform: uppercase; color: var(--p-accent); margin-bottom: .45rem; }
