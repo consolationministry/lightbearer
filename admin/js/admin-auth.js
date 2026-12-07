@@ -1,3 +1,8 @@
+// Temporary church-wide portal pause: preserve public pages and all stored records.
+if (typeof window !== 'undefined' && /^(admin|elders|pastor)/i.test(location.pathname.split('/').pop() || '')) {
+  location.replace("../../portals-disabled.html");
+  throw new Error('Lightbearer portals are temporarily unavailable.');
+}
 import { clearSession, clearActiveSession, getActiveSession, getStoredSession, isSupabaseConfigured, requireAdminAuthorization, saveSession, setActiveSession, setOfflineUserId, setPublicRequestPaths, supabaseRequest, syncOfflineQueue } from "./supabase-client.js?v=33";
 
 import { clearAdminOffline, isOfflineError, loadAdminSnapshot, saveAdminSnapshot } from "./offline-admin.js";

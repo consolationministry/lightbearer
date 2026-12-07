@@ -1,3 +1,8 @@
+// Temporary church-wide portal pause: preserve public pages and all stored records.
+if (typeof window !== 'undefined' && /^(admin|elders|pastor)/i.test(location.pathname.split('/').pop() || '')) {
+  location.replace("./portals-disabled.html");
+  throw new Error('Lightbearer portals are temporarily unavailable.');
+}
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../admin/config.js';
 const base=String(SUPABASE_URL||'').replace(/\/+$/),hash=new URLSearchParams(location.hash.replace(/^#/,''));
 const token=hash.get('access_token')||new URLSearchParams(location.search).get('access_token');
