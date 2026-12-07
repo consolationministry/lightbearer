@@ -1,3 +1,9 @@
+// Keep public registration available while blocking all Pastor Portal entry points.
+const __lbPortalPage = location.pathname.split('/').pop() || '';
+if (/^pastor-(login|dashboard|password-reset|password-setup|payment-callback|receipt|submissions|temp-password|auth-callback)\.html$/i.test(__lbPortalPage)) {
+  location.replace('./portals-disabled.html');
+  throw new Error('Lightbearer portals are temporarily unavailable.');
+}
 // Temporary church-wide portal pause: preserve public pages and all stored records.
 if (typeof window !== 'undefined' && /^(admin|elders|pastor)/i.test(location.pathname.split('/').pop() || '')) {
   location.replace("./portals-disabled.html");
@@ -51,14 +57,12 @@ function normalizeSession(data) {
   return { ...data, expires_in: expiresIn, expires_at: Number(data.expires_at || Math.floor(Date.now() / 1000) + expiresIn) };
 }
 
-// Registration: creates the login (password included) and the pastor submission in
-// one server-side call, then stores the returned session so the new pastor lands
-// in their portal already signed in.
-export async function pastorCreateAccount(payload, password) {
+// Public registration saves a minister submission without creating portal credentials.
+export async function pastorCreateAccount(payload) {
   const response = await fetch(BASE + '/functions/v1/pastor-register', {
     method: 'POST',
     headers: headers(),
-    body: JSON.stringify({ payload, password }),
+    body: JSON.stringify({ payload }),
   });
   return parse(response);
 }

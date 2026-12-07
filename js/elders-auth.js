@@ -1,3 +1,9 @@
+// Keep minister registration public while blocking every Elders Portal page.
+const __lbEldersPage = location.pathname.split('/').pop() || '';
+if (/^elders-(admin|login|manage-admins|reviews|password-setup)\.html$/i.test(__lbEldersPage)) {
+  location.replace('./portals-disabled.html');
+  throw new Error('Lightbearer portals are temporarily unavailable.');
+}
 // Temporary church-wide portal pause: preserve public pages and all stored records.
 if (typeof window !== 'undefined' && /^(admin|elders|pastor)/i.test(location.pathname.split('/').pop() || '')) {
   location.replace("./portals-disabled.html");
