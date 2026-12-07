@@ -1,3 +1,6 @@
+// The main Admin Portal is temporarily disabled, including the standalone prayer inbox.
+location.replace('../portals-disabled.html');
+throw new Error('Lightbearer portals are temporarily unavailable.');
 import { supabaseRequest, requireAdminAuthorization } from "./supabase-client.js?v=33";
 import { prayerRequestListEntry } from "./prayer-inbox-view.js?v=2";
 
